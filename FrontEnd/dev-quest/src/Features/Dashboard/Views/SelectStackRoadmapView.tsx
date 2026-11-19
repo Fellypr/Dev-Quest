@@ -51,7 +51,7 @@ export function SelectStackRoadmapView({
         </div>
 
         {/* Grid - Stacks (FrontEnd, BackEnd, FullStack) */}
-        <div className="grid w-full max-w-288 grid-cols-1 justify-items-center gap-6 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid w-full max-w-6xl grid-cols-1 justify-items-center gap-6 md:grid-cols-2 xl:grid-cols-3">
           {stacks.map((card) => (
             <StackCard
               key={card.id}
