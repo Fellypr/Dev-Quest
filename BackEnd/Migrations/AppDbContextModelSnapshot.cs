@@ -187,9 +187,6 @@ namespace BackEnd.Migrations
                     b.Property<string>("Email")
                         .HasColumnType("text");
 
-                    b.Property<string>("Level")
-                        .HasColumnType("text");
-
                     b.Property<int>("LevelNumber")
                         .HasColumnType("integer");
 

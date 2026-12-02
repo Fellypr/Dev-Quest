@@ -144,7 +144,7 @@ public class RoadmapService : IRoadmapService
             return ApiResponse<CreateRoadmapResponseV1Dto>.Erro("Roadmap não encontrado.");
         }
 
-        var responseDto = MapToResponseDto(profile, profile.User?.Level ?? string.Empty);
+        var responseDto = MapToResponseDto(profile, profile.User?.LevelTitle ?? string.Empty);
         return ApiResponse<CreateRoadmapResponseV1Dto>.Ok(responseDto);
     }
     
@@ -161,7 +161,7 @@ public class RoadmapService : IRoadmapService
             .OrderByDescending(p => p.RoadmapId)
             .ToListAsync(cancellationToken);
 
-        var dtos = profiles.Select(p => MapToResponseDto(p, p.User?.Level ?? string.Empty)).ToList();
+        var dtos = profiles.Select(p => MapToResponseDto(p, p.User?.LevelTitle ?? string.Empty)).ToList();
         return ApiResponse<IEnumerable<CreateRoadmapResponseV1Dto>>.Ok(dtos);
     }
 
@@ -197,7 +197,7 @@ public class RoadmapService : IRoadmapService
             Specialty = profile.Specialty,
             Stack = profile.Stack,
             Language = profile.Language,
-            ExperienceLevel = !string.IsNullOrWhiteSpace(experienceLevel) ? experienceLevel : profile.User?.Level ?? string.Empty,
+            ExperienceLevel = !string.IsNullOrWhiteSpace(experienceLevel) ? experienceLevel : profile.User?.LevelTitle ?? string.Empty,
             TotalXp = totalXp,
             PercentProgress = overallProgress,
             Topics = topics
