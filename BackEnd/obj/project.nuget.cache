@@ -1,8 +1,8 @@
 {
   "version": 2,
-  "dgSpecHash": "v8eUEvrFxDg=",
+  "dgSpecHash": "n2u2lNkPfY4=",
   "success": true,
-  "projectFilePath": "C:\\Users\\Gal\\Documents\\Projetos\\Dev-Quest\\BackEnd\\BackEnd.csproj",
+  "projectFilePath": "c:\\Users\\Gal\\Documents\\Projetos\\Dev-Quest\\BackEnd\\BackEnd.csproj",
   "expectedPackageFiles": [
     "C:\\Users\\Gal\\.nuget\\packages\\asp.versioning.abstractions\\10.2.1\\asp.versioning.abstractions.10.2.1.nupkg.sha512",
     "C:\\Users\\Gal\\.nuget\\packages\\asp.versioning.http\\10.2.1\\asp.versioning.http.10.2.1.nupkg.sha512",

@@ -27,6 +27,7 @@ Para facilitar a navegação e a manutenção contínua, a documentação está 
   - [Microsoft.AspNetCore.Authentication.JwtBearer](https://learn.microsoft.com/aspnet/core/security/authentication/jwt-authn): Validação nativa de JWT.
   - [System.IdentityModel.Tokens.Jwt](https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet): Assinatura de tokens JWT (`HmacSha256`).
   - **Estratégia Híbrida OWASP**: Access Token volátil (15 min) na RAM do Front-End + Refresh Token criptográfico (7 dias) em Cookie `HttpOnly` com armazenamento em **Hash SHA-256** no banco de dados.
+  - **Auditoria & Defesa Ativa (SCRUM-13 & SCRUM-14)**: Rastreamento de IP de emissão/revogação (`CreatedByIp`, `RevokedByIp`), histórico de linhagem (`ReplacedByTokenHash`) e **Detecção de Ataques de Reuso (Replay Attack) com Revogação em Família (RFC 6819)**.
 - **Versionamento de API**: [Asp.Versioning.Mvc](https://github.com/dotnet/aspnet-api-versioning) (rotas `/api/v{version}/...`).
 - **Documentação Interativa**: [Swagger / OpenAPI](https://swagger.io/) (`Swashbuckle.AspNetCore` e `Microsoft.AspNetCore.OpenApi`).
 - **Comunicação Resiliente**: `HttpClientFactory` tipado para integração com provedores de IA (OpenRouter).
@@ -206,7 +207,7 @@ Para contratos completos, corpos de requisição e respostas detalhadas, consult
 | :--- | :--- | :--- | :--- |
 | **Auth** | `POST` | `/api/v1/auth/register` | Cadastro com hash BCrypt, par de tokens e cookie HttpOnly |
 | **Auth** | `POST` | `/api/v1/auth/login` | Login via e-mail ou username com emissão de sessão |
-| **Auth** | `POST` | `/api/v1/auth/refresh` | Renovação silenciosa com Rotação de Refresh Token (OWASP) |
+| **Auth** | `POST` | `/api/v1/auth/refresh` | Renovação silenciosa com Rotação OWASP, linhagem de IP e defesa contra Replay Attack |
 | **Auth** | `POST` | `/api/v1/auth/logout` | Revogação de sessão e limpeza do cookie |
 | **IA** | `POST` | `/api/v1/ai/completion` | Chat completion resiliente com telemetria via OpenRouter |
 | **Roadmaps** | `POST` | `/api/v1/roadmaps` | Geração com IA e persistência atômica da trilha no banco |
@@ -239,6 +240,8 @@ Para contratos completos, corpos de requisição e respostas detalhadas, consult
 - [x] Refresh Token seguro em Cookie `HttpOnly` com Rotação Automática (OWASP).
 - [x] Armazenamento de Refresh Token com **Hash SHA-256** no banco de dados.
 - [x] Endpoints `/api/v1/auth/refresh` e `/api/v1/auth/logout`.
+- [x] Rastreamento de IP (`CreatedByIp`, `RevokedByIp`) e histórico de linhagem (`ReplacedByTokenHash`) (SCRUM-13).
+- [x] Detecção de ataque de reuso (Replay Attack) com revogação em família de todas as sessões ativas (SCRUM-14 / RFC 6819).
 - [x] Módulo completo de Roadmaps com integração pedagógica à IA e persistência no PostgreSQL.
 - [x] CORS configurado com suporte a Cookies HttpOnly (`AllowCredentials`).
 - [x] Middleware global para tratamento uniforme de exceções (500).

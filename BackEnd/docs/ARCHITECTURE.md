@@ -23,7 +23,9 @@ graph TD
 
 ## 2. Engenharia de Segurança de Sessão (Access Token + Refresh Token SHA-256)
 
-Para proteger o usuário contra **XSS (Cross-Site Scripting)** e **CSRF (Cross-Site Request Forgery)**, o sistema utiliza a arquitetura de tokens híbrida recomendada pela OWASP:
+Para proteger o usuário contra **XSS (Cross-Site Scripting)**, **CSRF (Cross-Site Request Forgery)** e **Ataques de Repetição/Replay Attacks (RFC 6819)**, o sistema utiliza a arquitetura de tokens híbrida recomendada pela OWASP, enriquecida com rastreamento de IP e revogação em família:
+
+### 2.1. Fluxo de Autenticação e Rotação Legítima
 
 ```mermaid
 sequenceDiagram
@@ -32,10 +34,10 @@ sequenceDiagram
     participant API as Dev-Quest API
     participant DB as PostgreSQL
 
-    User->>API: POST /api/v1/auth/login { email, password }
+    User->>API: POST /api/v1/auth/login { email, password } (Captura IP do cliente)
     API->>DB: Consulta usuário e valida hash BCrypt
     Note over API: Emite Access Token (JWT - 15m)<br/>Gera 64 bytes aleatórios (Refresh Token)<br/>Calcula Hash SHA-256 do Refresh Token
-    API->>DB: Salva RefreshTokens com TokenHash
+    API->>DB: Salva RefreshTokens (TokenHash, CreatedByIp)
     API-->>User: Retorna 200 OK<br/>Body: { token (Access Token) }<br/>Set-Cookie: refreshToken (HttpOnly, Secure, SameSite=Lax)
 
     Note over User: Access Token fica apenas na memória RAM (React state)<br/>Cookie fica sob custódia segura do Navegador
@@ -45,27 +47,62 @@ sequenceDiagram
 
     Note over User: Após 15 minutos: Access Token expira (401 Unauthorized)
 
-    User->>API: POST /api/v1/auth/refresh (Browser envia Cookie automaticamente)
+    User->>API: POST /api/v1/auth/refresh (Browser envia Cookie com IP atual)
     API->>API: Calcula SHA-256 do token recebido no Cookie
     API->>DB: Busca registro onde TokenHash coincide e IsActive == true
-    Note over API: Rotação OWASP: Marca RevokedAt = DateTime.UtcNow<br/>Emite novo Access Token e novo Refresh Token
-    API->>DB: Salva novo registro com novo TokenHash
+    Note over API: Rotação OWASP + Linhagem (SCRUM-13):<br/>1. Marca RevokedAt = DateTime.UtcNow<br/>2. Grava RevokedByIp<br/>3. Grava ReplacedByTokenHash = Hash(NovoToken)<br/>4. Emite novo par com CreatedByIp
+    API->>DB: Salva alterações e insere o novo token
     API-->>User: 200 OK com novo Access Token na RAM e Cookie atualizado
 ```
 
-### Regras de Segurança Aplicadas:
+---
+
+### 2.2. Detecção de Replay Attack e Revogação em Família (SCRUM-14 / RFC 6819)
+
+Se um token antigo for interceptado e reutilizado após uma rotação prévia, a API detecta a anomalia através da linhagem de substituição e dispara a contenção imediata:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Attacker as Invasor / Replay Attack
+    participant API as Dev-Quest API
+    participant DB as PostgreSQL
+    actor Victim as Usuário Legítimo
+
+    Note over Victim,Attacker: O token T1 já foi rotacionado por T2 (ReplacedByTokenHash = Hash(T2))
+    Attacker->>API: POST /api/v1/auth/refresh com Cookie do Token T1
+    API->>API: Calcula SHA-256(T1)
+    API->>DB: Busca registro de T1 no banco
+    Note over API: Validação de Segurança:<br/>T1.IsRevoked == true E ReplacedByTokenHash != null!<br/>🚨 Tentativa de Replay Attack detectada!
+    API->>DB: Busca TODAS as sessões ativas do UserId
+    Note over API: Contenção de Emergência (Revogação em Família):<br/>- RevokedAt = DateTime.UtcNow<br/>- RevokedByIp = IP do Invasor<br/>- ReplacedByTokenHash = "REVOKED_FAMILY_REPLAY_ATTACK"
+    API->>DB: Persiste revogação de todas as sessões
+    Note over API: Registra Log de Alerta com UserId e IP
+    API-->>Attacker: 401 Unauthorized ("Violação de segurança detectada...")<br/>Set-Cookie: refreshToken=; Max-Age=0 (Cookie deletado)
+    Note over Victim: Na próxima requisição do usuário legítimo, T2 estará revogado,<br/>forçando novo login e impedindo qualquer ação do invasor.
+```
+
+---
+
+### 2.3. Regras de Segurança Implementadas:
 1. **Access Token Volátil (RAM):**
    - Assinado com `HmacSha256`, expira em **15 minutos**.
    - Contém claims essenciais: `sub`, `email`, `unique_name`, `nameid`, `jti`.
-   - **Nunca** é gravado no `localStorage` ou `sessionStorage`.
+   - **Nunca** é gravado no `localStorage` ou `sessionStorage`, prevenindo roubo via XSS.
 2. **Refresh Token Criptográfico (Cookie HttpOnly):**
    - Expira em **7 dias**.
-   - Possui flags de segurança: `HttpOnly = true` (inacessível via JavaScript), `Secure = true` (em HTTPS), `SameSite = SameSiteMode.Lax` e `Path = "/api/v1/auth"`.
+   - Possui flags de segurança: `HttpOnly = true` (inacessível via scripts JS), `Secure = true` (em HTTPS), `SameSite = SameSiteMode.Lax` e `Path = "/api/v1/auth"`.
 3. **Armazenamento Seguro do Refresh Token (`TokenHash`):**
    - O banco de dados armazena **apenas o hash SHA-256 em formato hexadecimal**, nunca a chave em texto puro.
-   - Mesmo na hipótese de um dump não autorizado do banco de dados, nenhum atacante conseguirá utilizar os tokens de sessão.
-4. **Detecção de Reuso de Sessão:**
-   - Se um token já revogado for apresentado para renovação, a tentativa é recusada (`401 Unauthorized`) e o cookie do cliente é removido.
+   - Protege contra vazamento de credenciais caso haja cópia ou backup não autorizado do banco de dados.
+4. **Auditoria de IP e Linhagem de Tokens (SCRUM-13):**
+   - `CreatedByIp`: Identifica o endereço IP que gerou o token (via cabeçalho `X-Forwarded-For` ou `RemoteIpAddress`).
+   - `RevokedByIp`: Registra o IP que invalidou o token.
+   - `ReplacedByTokenHash`: Mantém a cadeia de rotação ligando o token antecessor ao sucessor.
+5. **Defesa Ativa contra Ataques de Reuso / Replay Attack (SCRUM-14):**
+   - Implementa a recomendação formal da **RFC 6819, Seção 5.2.2.3**.
+   - A apresentação de um token antigo rotacionado revoga automaticamente **todos** os tokens ativos do usuário (`REVOKED_FAMILY_REPLAY_ATTACK`), interrompendo a sessão comprometida.
+   - **Logout Voluntário Preservado:** Sessões encerradas intencionalmente pelo usuário (`ReplacedByTokenHash == null`) não invalidam as demais sessões ativas do mesmo usuário em outros dispositivos.
 
 ---
 

@@ -124,10 +124,11 @@ Autentica o desenvolvedor via e-mail ou username junto com a senha cadastrada.
 ---
 
 ### 2.3. Renovação Silenciosa de Sessão (Silent Refresh)
-Renova o Access Token sem intervenção do usuário. Aplica **Rotação de Refresh Token (OWASP)**: o token anterior é invalidado no banco e um novo par é emitido.
+Renova o Access Token sem intervenção do usuário. Aplica **Rotação de Refresh Token (OWASP)** com **auditoria de IP e histórico de linhagem (SCRUM-13)** e **defesa ativa contra Ataques de Reuso / Replay Attack com revogação em família (SCRUM-14 / RFC 6819)**.
 
 * **Método / Rota:** `POST /api/v1/auth/refresh`
 * **Autenticação:** Requer o Cookie `refreshToken` enviado automaticamente pelo navegador (`withCredentials = true` / `credentials: 'include'`).
+* **Auditoria de IP:** O endpoint extrai automaticamente o IP do cliente (priorizando o cabeçalho `X-Forwarded-For` e recorrendo a `RemoteIpAddress`) para registrar quem solicitou a renovação e quem revogou o token anterior.
 * **Corpo da Requisição:** Vazio (`{}` ou sem corpo).
 * **Respostas:**
   * `200 OK` — Sessão renovada com sucesso:
@@ -142,11 +143,20 @@ Renova o Access Token sem intervenção do usuário. Aplica **Rotação de Refre
       }
     }
     ```
-  * `401 Unauthorized` — Sessão expirada ou token revogado (o cookie é automaticamente limpo pelo servidor):
+  * `401 Unauthorized` — Sessão expirada ou token não localizado:
     ```json
     {
       "sucesso": false,
-      "mensagem": "Sessão expirada. Faça login novamente.",
+      "mensagem": "Token de renovação inválido ou expirado.",
+      "dados": null
+    }
+    ```
+  * `401 Unauthorized` — Violação de Segurança por Ataque de Reuso (Replay Attack - SCRUM-14):
+    > Disparado quando um invasor ou script tenta reutilizar um token que já foi rotacionado no passado. Todas as sessões ativas do usuário são canceladas imediatamente por segurança e o cookie é removido.
+    ```json
+    {
+      "sucesso": false,
+      "mensagem": "Violação de segurança detectada: tentativa de reuso de token. Todas as sessões foram encerradas por segurança. Faça login novamente.",
       "dados": null
     }
     ```
