@@ -100,6 +100,7 @@ builder.Services.AddAuthorization();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IJwtService, JwtService>();
 builder.Services.AddScoped<IRoadmapService,RoadmapService>();
+builder.Services.AddScoped<IGamificationService, GamificationService>();
 
 builder.Services.AddHttpClient<IAiRequestService, AiRequestService>((serviceProvider, client) =>
 {
