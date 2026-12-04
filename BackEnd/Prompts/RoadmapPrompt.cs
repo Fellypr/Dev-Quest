@@ -17,8 +17,8 @@ public static class RoadmapPrompt
         1. Progressão Didática: Organize os tópicos do básico/fundamentos ao avançado/arquitetura/produção.
         2. Tópicos (Módulos): Devem representar fases claras de evolução técnica (ex: Fundamentos, Recursos Avançados, Boas Práticas, Persistência, Arquitetura).
         3. Lições: Cada tópico deve ter de 2 a 5 lições focadas, com explicações objetivas e direcionamentos práticos do que aprender e praticar.
-        4. Desafios Práticos: Cada tópico DEVE conter um desafio (challenge) simulando um cenário real de mercado para consolidação dos conhecimentos.
-        5. Gamificação (XP): Atribua uma pontuação de experiência justa (PointsXpTotal) para cada tópico, proporcional à sua complexidade (entre 50 e 200 XP por tópico).
+        4. Desafios Práticos: Cada tópico DEVE conter um desafio (challenge) simulando um cenário real de mercado compatível com o nível técnico real do aluno.
+        5. Gamificação (XP): Distribua os pontos (PointsXpTotal) entre os tópicos respeitando RIGOROSAMENTE o orçamento total de XP (mínimo e máximo) informado no comando do usuário, mantendo cada tópico proporcional à sua complexidade.
         6. Idioma: Todo o conteúdo gerado deve estar em Português do Brasil (pt-BR).
 
         GUARDRAILS DE SEGURANÇA E INTEGRIDADE:
@@ -62,7 +62,11 @@ public static class RoadmapPrompt
         string specialty,
         string stack,
         string language,
-        string experienceLevel = "Iniciante",
+        string experienceLevel = "Estagiário III",
+        int totalXp = 0,
+        int minXpBudget = 200,
+        int maxXpBudget = 350,
+        int targetXpBudget = 275,
         string? additionalGoals = null)
     {
         var builder = new StringBuilder();
@@ -71,7 +75,9 @@ public static class RoadmapPrompt
         builder.AppendLine($"- Especialidade pretendida: {SanitizeInput(specialty)}");
         builder.AppendLine($"- Stack tecnológica: {SanitizeInput(stack)}");
         builder.AppendLine($"- Linguagem principal: {SanitizeInput(language)}");
-        builder.AppendLine($"- Nível atual de experiência: {SanitizeInput(experienceLevel)}");
+        builder.AppendLine($"- Nível técnico real do aluno: {SanitizeInput(experienceLevel)} ({Math.Max(0, totalXp)} XP acumulados)");
+        builder.AppendLine($"- Orçamento de XP da trilha: a SOMA de pointsXpTotal de todos os tópicos DEVE ficar entre {minXpBudget} e {maxXpBudget} XP (alvo recomendado: {targetXpBudget} XP).");
+        builder.AppendLine("- Calibragem de complexidade: ajuste a profundidade técnica das lições e desafios para o nível real informado acima.");
 
         if (!string.IsNullOrWhiteSpace(additionalGoals))
         {
@@ -89,13 +95,26 @@ public static class RoadmapPrompt
         string specialty,
         string stack,
         string language,
-        string experienceLevel = "Iniciante",
+        string experienceLevel = "Estagiário III",
+        int totalXp = 0,
+        int minXpBudget = 200,
+        int maxXpBudget = 350,
+        int targetXpBudget = 275,
         string? additionalGoals = null)
     {
         return new List<AiMessageV1Dto>
         {
             new(Role: "system", Content: SystemRule),
-            new(Role: "user", Content: BuildUserCommand(specialty, stack, language, experienceLevel, additionalGoals))
+            new(Role: "user", Content: BuildUserCommand(
+                specialty,
+                stack,
+                language,
+                experienceLevel,
+                totalXp,
+                minXpBudget,
+                maxXpBudget,
+                targetXpBudget,
+                additionalGoals))
         };
     }
 

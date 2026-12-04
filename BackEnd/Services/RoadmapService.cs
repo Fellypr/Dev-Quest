@@ -14,15 +14,18 @@ public class RoadmapService : IRoadmapService
 {
     private readonly AppDbContext _context;
     private readonly IAiRequestService _aiRequestService;
+    private readonly IGamificationService _gamificationService;
     private readonly ILogger<RoadmapService> _logger;
 
     public RoadmapService(
         AppDbContext context,
         IAiRequestService aiRequestService,
+        IGamificationService gamificationService,
         ILogger<RoadmapService> logger)
     {
         _context = context;
         _aiRequestService = aiRequestService;
+        _gamificationService = gamificationService;
         _logger = logger;
     }
 
@@ -43,18 +46,25 @@ public class RoadmapService : IRoadmapService
             return ApiResponse<CreateRoadmapResponseV1Dto>.Erro("Especialidade, stack e linguagem são campos obrigatórios.");
         }
 
-        var userExists = await _context.AppUsers.AnyAsync(u => u.Id == userId, cancellationToken);
-        if (!userExists)
+        var user = await _context.AppUsers.FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
+        if (user == null)
         {
             return ApiResponse<CreateRoadmapResponseV1Dto>.Erro("Usuário não encontrado.");
         }
 
-        var experienceLevel = string.IsNullOrWhiteSpace(request.ExperienceLevel) ? "Estagiario" : request.ExperienceLevel.Trim();
+        // Calcula o nível real e o teto de XP permitido com base no saldo do usuário (SCRUM-17)
+        var xpBudget = _gamificationService.CalculateRoadmapXpBudget(user.TotalXp);
+        var experienceLevel = xpBudget.LevelTitle;
+
         var messages = RoadmapPrompt.CreateMessages(
             request.Specialty.Trim(),
             request.Stack.Trim(),
             request.Language.Trim(),
-            experienceLevel
+            experienceLevel,
+            user.TotalXp,
+            xpBudget.MinXpBudget,
+            xpBudget.MaxXpBudget,
+            xpBudget.TargetXpBudget
         );
 
         var aiRequest = new AiCompletionRequestV1Dto(
@@ -87,6 +97,12 @@ public class RoadmapService : IRoadmapService
         {
             return ApiResponse<CreateRoadmapResponseV1Dto>.Erro("O roadmap gerado pela IA não contém tópicos válidos.");
         }
+
+        // Trava matemática: garante que a soma dos tópicos gerados respeite o orçamento do nível
+        aiRoadmap.Topics = _gamificationService.NormalizeTopicsXpToBudget(
+            aiRoadmap.Topics,
+            xpBudget.MinXpBudget,
+            xpBudget.MaxXpBudget);
 
         await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
         try

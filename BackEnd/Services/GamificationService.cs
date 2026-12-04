@@ -15,7 +15,6 @@ public class GamificationService : IGamificationService
         int TargetXpBudget
     );
 
-    // Tabela central com todas as faixas de progressão e orçamentos de XP por trilha
     private static readonly LevelTier[] Tiers =
     [
         new(1,  "Estagiário III", 0,     200,  350,  275),
