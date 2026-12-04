@@ -18,11 +18,18 @@ public class GamificationService : IGamificationService
     // Tabela central com todas as faixas de progressão e orçamentos de XP por trilha
     private static readonly LevelTier[] Tiers =
     [
-        new(1, "Estagiário", 0,    300,  500,  400),
-        new(2, "Júnior I",   500,  450,  650,  550),
-        new(3, "Júnior II",  1500, 500,  800,  650),
-        new(4, "Pleno",      3000, 800,  1100, 950),
-        new(5, "Sênior",     6000, 1100, 1500, 1300)
+        new(1,  "Estagiário III", 0,     200,  350,  275),
+        new(2,  "Estagiário II",  500,   250,  450,  350),
+        new(3,  "Estagiário I",   1000,  350,  550,  450),
+        new(4,  "Júnior III",     2000,  500,  750,  625),
+        new(5,  "Júnior II",      3000,  550,  800,  675),
+        new(6,  "Júnior I",       4000,  650,  900,  775),
+        new(7,  "Pleno III",      4500,  800,  1050, 925),
+        new(8,  "Pleno II",       6000,  900,  1200, 1050),
+        new(9,  "Pleno I",        8000,  1000, 1350, 1175),
+        new(10, "Sênior III",     10500, 1150, 1500, 1325),
+        new(11, "Sênior II",      13500, 1300, 1700, 1500),
+        new(12, "Sênior I",       17000, 1500, 2000, 1750)
     ];
 
     public LevelInfoDto CalculateLevel(int totalXp)

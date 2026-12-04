@@ -9,15 +9,20 @@ namespace DevQuestApi.Tests
         private readonly GamificationService _service = new();
 
         [Theory]
-        [InlineData(-50, 1, "Estagiário", 500)]
-        [InlineData(0, 1, "Estagiário", 500)]
-        [InlineData(499, 1, "Estagiário", 500)]
-        [InlineData(500, 2, "Júnior I", 1500)]
-        [InlineData(1499, 2, "Júnior I", 1500)]
-        [InlineData(1500, 3, "Júnior II", 3000)]
-        [InlineData(2500, 3, "Júnior II", 3000)]
-        [InlineData(3000, 4, "Pleno", 6000)]
-        [InlineData(6000, 5, "Sênior", null)]
+        [InlineData(-50,   1,  "Estagiário III", 500)]
+        [InlineData(0,     1,  "Estagiário III", 500)]
+        [InlineData(499,   1,  "Estagiário III", 500)]
+        [InlineData(500,   2,  "Estagiário II",  1000)]
+        [InlineData(1000,  3,  "Estagiário I",   2000)]
+        [InlineData(2000,  4,  "Júnior III",     3000)]
+        [InlineData(3500,  5,  "Júnior II",      4000)]
+        [InlineData(4200,  6,  "Júnior I",       4500)]
+        [InlineData(4500,  7,  "Pleno III",      6000)]
+        [InlineData(6000,  8,  "Pleno II",       8000)]
+        [InlineData(8000,  9,  "Pleno I",        10500)]
+        [InlineData(10500, 10, "Sênior III",     13500)]
+        [InlineData(13500, 11, "Sênior II",      17000)]
+        [InlineData(17000, 12, "Sênior I",       null)]
         public void CalculateLevel_ReturnsExpectedTier(
             int totalXp,
             int expectedLevelNumber,
@@ -32,10 +37,11 @@ namespace DevQuestApi.Tests
         }
 
         [Theory]
-        [InlineData(0, 1, "Estagiário", 300, 500)]
-        [InlineData(2500, 3, "Júnior II", 500, 800)]
-        [InlineData(3500, 4, "Pleno", 800, 1100)]
-        [InlineData(7000, 5, "Sênior", 1100, 1500)]
+        [InlineData(0,     1,  "Estagiário III", 200,  350)]
+        [InlineData(1500,  3,  "Estagiário I",   350,  550)]
+        [InlineData(3500,  5,  "Júnior II",      550,  800)]
+        [InlineData(5000,  7,  "Pleno III",      800,  1050)]
+        [InlineData(18000, 12, "Sênior I",       1500, 2000)]
         public void CalculateRoadmapXpBudget_ReturnsExpectedRange(
             int totalXp,
             int expectedLevelNumber,
