@@ -9,12 +9,12 @@ interface DynamicBackgroundProps {
 }
 
 export function DynamicBackground({
-  activeStack = "fullstack",
+  activeStack = "frontend",
   videoUrl,
   cardColor = "#6559ff",
 }: DynamicBackgroundProps) {
   const currentStack =
-    STACK_OPTIONS.find((s) => s.id === activeStack) || STACK_OPTIONS[2];
+    STACK_OPTIONS.find((s) => s.id === activeStack) || STACK_OPTIONS[0];
 
   return (
     <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">

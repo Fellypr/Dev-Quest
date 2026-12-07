@@ -15,7 +15,7 @@ interface StackSelectionProps {
 }
 
 export function StackSelection({
-  initialStack = "fullstack",
+  initialStack = "frontend",
   onContinue,
   onBack,
   onSelectStack,
@@ -64,8 +64,8 @@ export function StackSelection({
         </p>
       </div>
 
-      {/* Grid com 3 Cards em Glassmorphism - Front-End, Back-End, Full-Stack */}
-      <div className="w-full max-w-[960px] grid grid-cols-1 md:grid-cols-3 gap-5 my-4 items-stretch">
+      {/* Grid com 2 Cards em Glassmorphism - Front-End, Back-End */}
+      <div className="w-full max-w-[680px] grid grid-cols-1 md:grid-cols-2 gap-6 my-4 items-stretch">
         {STACK_OPTIONS.map((stack) => {
           const isSelected = selectedId === stack.id;
 
@@ -100,15 +100,11 @@ export function StackSelection({
                   backgroundColor:
                     stack.id === "frontend"
                       ? "rgba(108, 99, 255, 0.15)"
-                      : stack.id === "backend"
-                        ? "rgba(0, 210, 223, 0.15)"
-                        : "rgba(139, 92, 246, 0.15)",
+                      : "rgba(0, 210, 223, 0.15)",
                   border: `1px solid ${
                     stack.id === "frontend"
                       ? "rgba(108, 99, 255, 0.4)"
-                      : stack.id === "backend"
-                        ? "rgba(0, 210, 223, 0.4)"
-                        : "rgba(139, 92, 246, 0.4)"
+                      : "rgba(0, 210, 223, 0.4)"
                   }`,
                 }}
               >
@@ -140,22 +136,6 @@ export function StackSelection({
                     <ellipse cx="12" cy="5" rx="9" ry="3" />
                     <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3" />
                     <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5" />
-                  </svg>
-                )}
-
-                {stack.id === "fullstack" && (
-                  <svg
-                    className="w-7 h-7 text-[#a78bfa]"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <circle cx="12" cy="12" r="10" />
-                    <line x1="2" y1="12" x2="22" y2="12" />
-                    <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
                   </svg>
                 )}
               </div>

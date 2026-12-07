@@ -1,6 +1,6 @@
-export type StackOptionId = "frontend" | "backend" | "fullstack";
+export type StackOptionId = "frontend" | "backend";
 
-export type StackAccentColor = "cyan" | "green" | "purple";
+export type StackAccentColor = "cyan" | "green";
 
 export interface StackCardData {
   id: StackOptionId;

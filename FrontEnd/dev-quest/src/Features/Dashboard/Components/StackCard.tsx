@@ -29,15 +29,6 @@ const COLOR_STYLES = {
     badge:
       "border-[rgba(16,185,129,0.4)] bg-[rgba(16,185,129,0.15)] text-[#10b981]",
   },
-  purple: {
-    activeBorder: "border-2 border-[#9c3dff]",
-    activeBg: "bg-[#130d2e]",
-    activeShadow: "shadow-[0px_4px_20px_-2px_rgba(156,61,255,0.25)]",
-    radioActive: "bg-[#9c3dff] text-[#020618]",
-    iconColor: "text-[#9c3dff]",
-    badge:
-      "border-[rgba(156,61,255,0.4)] bg-[rgba(156,61,255,0.15)] text-[#9c3dff]",
-  },
 };
 
 export function StackCard({

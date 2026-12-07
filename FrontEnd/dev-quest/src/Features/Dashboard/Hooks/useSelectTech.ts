@@ -25,15 +25,6 @@ export function useSelectTech(
     if (selectedStack === "backend") {
       return DEFAULT_BACKEND_TECH_LIST;
     }
-    if (selectedStack === "fullstack") {
-      const combined = [...DEFAULT_FRONTEND_TECH_LIST];
-      for (const item of DEFAULT_BACKEND_TECH_LIST) {
-        if (!combined.some((t) => t.id === item.id)) {
-          combined.push(item);
-        }
-      }
-      return combined;
-    }
     return DEFAULT_FRONTEND_TECH_LIST;
   }, [selectedStack, selectedTrack]);
 
@@ -62,8 +53,6 @@ export function useSelectTech(
         return "FrontEnd";
       case "backend":
         return "BackEnd";
-      case "fullstack":
-        return "FullStack";
       default:
         return "FrontEnd";
     }

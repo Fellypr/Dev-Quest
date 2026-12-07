@@ -24,16 +24,6 @@ export const STACKS_DATA: StackCardData[] = [
       "Lógica de negócios, arquiteturas escaláveis e microsserviços. Foco em APIs REST/gRPC, modelagem de dados, mensageria, segurança e auth.",
     pillars: ["Node.js / C#", "PostgreSQL", "APIs & REST", "Docker & Auth"],
   },
-  {
-    id: "fullstack",
-    title: "FullStack",
-    badgeText: "PONTA A PONTA",
-    color: "purple",
-    icon: "🔮",
-    description:
-      "Visão holística do ciclo completo de desenvolvimento. Integração perfeita entre front-end interativo, infraestrutura, banco de dados e deploy.",
-    pillars: ["Front + Back", "Bancos & Cache", "DevOps", "Arquitetura"],
-  },
 ];
 
 export function useSelectStack(
