@@ -9,7 +9,7 @@ namespace DevQuestApi.Tests
         private readonly GamificationService _service = new();
 
         [Theory]
-        [InlineData(-50,   1,  "Estagiário III", 500)]
+        [InlineData(-50,   0,  "Não Informado",  0)]
         [InlineData(0,     1,  "Estagiário III", 500)]
         [InlineData(499,   1,  "Estagiário III", 500)]
         [InlineData(500,   2,  "Estagiário II",  1000)]

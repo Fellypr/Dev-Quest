@@ -17,5 +17,10 @@ public interface IRoadmapService
     Task<ApiResponse<IEnumerable<CreateRoadmapResponseV1Dto>>> GetUserRoadmapsAsync(
         int userId,
         CancellationToken cancellationToken = default);
+
+    Task<ApiResponse<CompleteTopicResponseV1Dto>> CompleteTopicAsync(
+        int topicId,
+        int userId,
+        CancellationToken cancellationToken = default);
 }
 

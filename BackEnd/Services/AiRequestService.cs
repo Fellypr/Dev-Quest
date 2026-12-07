@@ -147,6 +147,19 @@ public class AiRequestService : IAiRequestService
             trimmed = trimmed[..^3];
         }
 
-        return trimmed.Trim();
+        trimmed = trimmed.Trim();
+
+        // Se a IA enviou texto introdutório ou <think> antes do JSON, extrai apenas o objeto principal
+        if (!trimmed.StartsWith("{"))
+        {
+            var firstBrace = trimmed.IndexOf('{');
+            var lastBrace = trimmed.LastIndexOf('}');
+            if (firstBrace >= 0 && lastBrace > firstBrace)
+            {
+                trimmed = trimmed[firstBrace..(lastBrace + 1)];
+            }
+        }
+
+        return trimmed;
     }
 }

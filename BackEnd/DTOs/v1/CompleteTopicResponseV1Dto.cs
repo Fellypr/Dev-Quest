@@ -1,0 +1,14 @@
+#nullable enable
+
+namespace BackEnd.DTOs.v1;
+
+public class CompleteTopicResponseV1Dto
+{
+    public int TopicId { get; set; }
+    public int XpEarned { get; set; }
+    public int TotalXp { get; set; }
+    public int LevelNumber { get; set; }
+    public string LevelTitle { get; set; } = string.Empty;
+    public bool LeveledUp { get; set; }
+    public bool IsCompleted { get; set; }
+}

@@ -1,17 +1,17 @@
 {
   "format": 1,
   "restore": {
-    "c:\\Users\\Gal\\Documents\\Projetos\\Dev-Quest\\BackEnd\\BackEnd.csproj": {}
+    "C:\\Users\\Gal\\Documents\\Projetos\\Dev-Quest\\BackEnd\\BackEnd.csproj": {}
   },
   "projects": {
-    "c:\\Users\\Gal\\Documents\\Projetos\\Dev-Quest\\BackEnd\\BackEnd.csproj": {
+    "C:\\Users\\Gal\\Documents\\Projetos\\Dev-Quest\\BackEnd\\BackEnd.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "c:\\Users\\Gal\\Documents\\Projetos\\Dev-Quest\\BackEnd\\BackEnd.csproj",
+        "projectUniqueName": "C:\\Users\\Gal\\Documents\\Projetos\\Dev-Quest\\BackEnd\\BackEnd.csproj",
         "projectName": "BackEnd",
-        "projectPath": "c:\\Users\\Gal\\Documents\\Projetos\\Dev-Quest\\BackEnd\\BackEnd.csproj",
+        "projectPath": "C:\\Users\\Gal\\Documents\\Projetos\\Dev-Quest\\BackEnd\\BackEnd.csproj",
         "packagesPath": "C:\\Users\\Gal\\.nuget\\packages\\",
-        "outputPath": "c:\\Users\\Gal\\Documents\\Projetos\\Dev-Quest\\BackEnd\\obj\\",
+        "outputPath": "C:\\Users\\Gal\\Documents\\Projetos\\Dev-Quest\\BackEnd\\obj\\",
         "projectStyle": "PackageReference",
         "configFilePaths": [
           "C:\\Users\\Gal\\AppData\\Roaming\\NuGet\\NuGet.Config"

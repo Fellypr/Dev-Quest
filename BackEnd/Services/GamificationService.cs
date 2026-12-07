@@ -17,6 +17,7 @@ public class GamificationService : IGamificationService
 
     private static readonly LevelTier[] Tiers =
     [
+        new(0,  "Não Informado",  0,     0,    0,    0),
         new(1,  "Estagiário III", 0,     200,  350,  275),
         new(2,  "Estagiário II",  500,   250,  450,  350),
         new(3,  "Estagiário I",   1000,  350,  550,  450),
@@ -107,11 +108,15 @@ public class GamificationService : IGamificationService
 
     private static int FindTierIndex(int totalXp)
     {
-        int safeXp = Math.Max(0, totalXp);
-
-        for (int i = Tiers.Length - 1; i >= 0; i--)
+        // XP negativo indica erro/estado inválido -> retorna índice 0 ("Não Informado")
+        if (totalXp < 0)
         {
-            if (safeXp >= Tiers[i].MinXp)
+            return 0;
+        }
+
+        for (int i = Tiers.Length - 1; i >= 1; i--)
+        {
+            if (totalXp >= Tiers[i].MinXp)
             {
                 return i;
             }
