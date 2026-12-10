@@ -35,7 +35,10 @@ namespace BackEnd.services
             {
                 UserName = userDto.UserName,
                 Email = userDto.Email,
-                Password = passwordHash
+                Password = passwordHash,
+                LevelTitle = GamificationService.NotInformedLevelTitle,
+                TotalXp = 0,
+                LevelNumber = 0
             };
 
             _context.AppUsers.Add(user);

@@ -16,3 +16,10 @@ public record XpBudgetDto(
     int MaxXpBudget,
     int TargetXpBudget
 );
+
+public record InitialLevelPlacementDto(
+    int LevelNumber,
+    string LevelTitle,
+    int InitialXp,
+    XpBudgetDto XpBudget
+);

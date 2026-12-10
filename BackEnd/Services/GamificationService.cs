@@ -1,4 +1,6 @@
 #nullable enable
+using System.Globalization;
+using System.Text;
 using BackEnd.DTOs.v1;
 using BackEnd.interfaces;
 
@@ -6,6 +8,8 @@ namespace BackEnd.services;
 
 public class GamificationService : IGamificationService
 {
+    public const string NotInformedLevelTitle = "Não Informado";
+
     private sealed record LevelTier(
         int LevelNumber,
         string LevelTitle,
@@ -17,20 +21,45 @@ public class GamificationService : IGamificationService
 
     private static readonly LevelTier[] Tiers =
     [
-        new(0,  "Não Informado",  0,     0,    0,    0),
-        new(1,  "Estagiário III", 0,     200,  350,  275),
-        new(2,  "Estagiário II",  500,   250,  450,  350),
-        new(3,  "Estagiário I",   1000,  350,  550,  450),
-        new(4,  "Júnior III",     2000,  500,  750,  625),
-        new(5,  "Júnior II",      3000,  550,  800,  675),
-        new(6,  "Júnior I",       4000,  650,  900,  775),
-        new(7,  "Pleno III",      4500,  800,  1050, 925),
-        new(8,  "Pleno II",       6000,  900,  1200, 1050),
-        new(9,  "Pleno I",        8000,  1000, 1350, 1175),
-        new(10, "Sênior III",     10500, 1150, 1500, 1325),
-        new(11, "Sênior II",      13500, 1300, 1700, 1500),
-        new(12, "Sênior I",       17000, 1500, 2000, 1750)
+        new(0,  NotInformedLevelTitle, 0,     0,    0,    0),
+        new(1,  "Estagiário III",      0,     200,  350,  275),
+        new(2,  "Estagiário II",       500,   250,  450,  350),
+        new(3,  "Estagiário I",        1000,  350,  550,  450),
+        new(4,  "Júnior III",          2000,  500,  750,  625),
+        new(5,  "Júnior II",           3000,  550,  800,  675),
+        new(6,  "Júnior I",            4000,  650,  900,  775),
+        new(7,  "Pleno III",           4500,  800,  1050, 925),
+        new(8,  "Pleno II",            6000,  900,  1200, 1050),
+        new(9,  "Pleno I",             8000,  1000, 1350, 1175),
+        new(10, "Sênior III",          10500, 1150, 1500, 1325),
+        new(11, "Sênior II",           13500, 1300, 1700, 1500),
+        new(12, "Sênior I",            17000, 1500, 2000, 1750)
     ];
+
+    private static readonly IReadOnlyList<string> ValidLevelTitles = Tiers
+        .Skip(1)
+        .Select(t => t.LevelTitle)
+        .ToArray();
+
+    private static readonly LevelTier[] InitialPlacementTiers =
+    [
+        Tiers[1],
+        Tiers[4],
+        Tiers[7],
+        Tiers[10]
+    ];
+
+    private static readonly IReadOnlyList<string> ValidInitialLevelTitles = InitialPlacementTiers
+        .Select(t => t.LevelTitle)
+        .ToArray();
+
+    private static readonly Dictionary<string, LevelTier> LevelLookup = BuildLevelLookup();
+
+    private static readonly Dictionary<string, LevelTier> InitialPlacementLookup = BuildInitialPlacementLookup();
+
+    public IReadOnlyList<string> ValidExperienceLevels => ValidLevelTitles;
+
+    public IReadOnlyList<string> ValidInitialExperienceLevels => ValidInitialLevelTitles;
 
     public LevelInfoDto CalculateLevel(int totalXp)
     {
@@ -53,12 +82,40 @@ public class GamificationService : IGamificationService
     {
         var tier = Tiers[FindTierIndex(totalXp)];
 
-        return new XpBudgetDto(
+        return ToXpBudgetDto(tier);
+    }
+
+    public XpBudgetDto? CalculateRoadmapXpBudgetByLevel(string? experienceLevel)
+    {
+        if (string.IsNullOrWhiteSpace(experienceLevel))
+        {
+            return null;
+        }
+
+        var normalizedKey = NormalizeLevelKey(experienceLevel);
+        return LevelLookup.TryGetValue(normalizedKey, out var tier)
+            ? ToXpBudgetDto(tier)
+            : null;
+    }
+
+    public InitialLevelPlacementDto? ResolveInitialLevelPlacement(string? experienceLevel)
+    {
+        if (string.IsNullOrWhiteSpace(experienceLevel))
+        {
+            return null;
+        }
+
+        var normalizedKey = NormalizeLevelKey(experienceLevel);
+        if (!InitialPlacementLookup.TryGetValue(normalizedKey, out var tier))
+        {
+            return null;
+        }
+
+        return new InitialLevelPlacementDto(
             tier.LevelNumber,
             tier.LevelTitle,
-            tier.MinXpBudget,
-            tier.MaxXpBudget,
-            tier.TargetXpBudget
+            tier.MinXp,
+            ToXpBudgetDto(tier)
         );
     }
 
@@ -104,6 +161,70 @@ public class GamificationService : IGamificationService
         }
 
         return topics;
+    }
+
+    private static XpBudgetDto ToXpBudgetDto(LevelTier tier) =>
+        new(
+            tier.LevelNumber,
+            tier.LevelTitle,
+            tier.MinXpBudget,
+            tier.MaxXpBudget,
+            tier.TargetXpBudget
+        );
+
+    private static Dictionary<string, LevelTier> BuildLevelLookup()
+    {
+        var lookup = new Dictionary<string, LevelTier>(StringComparer.OrdinalIgnoreCase);
+
+        // Exclui o índice 0 ("Não Informado") da allowlist de níveis selecionáveis
+        for (int i = 1; i < Tiers.Length; i++)
+        {
+            var tier = Tiers[i];
+            lookup[NormalizeLevelKey(tier.LevelTitle)] = tier;
+        }
+
+        // Aliases de senioridade base (com ou sem acento, via NormalizeLevelKey)
+        lookup["Estagiario"] = lookup["Estagiario III"];
+        lookup["Junior"] = lookup["Junior III"];
+        lookup["Pleno"] = lookup["Pleno III"];
+        lookup["Senior"] = lookup["Senior III"];
+
+        return lookup;
+    }
+
+    private static Dictionary<string, LevelTier> BuildInitialPlacementLookup()
+    {
+        var lookup = new Dictionary<string, LevelTier>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var tier in InitialPlacementTiers)
+        {
+            lookup[NormalizeLevelKey(tier.LevelTitle)] = tier;
+        }
+
+        // Aliases de senioridade base (mapeiam sempre para o Tier III correspondente)
+        lookup["Estagiario"] = lookup["Estagiario III"];
+        lookup["Junior"] = lookup["Junior III"];
+        lookup["Pleno"] = lookup["Pleno III"];
+        lookup["Senior"] = lookup["Senior III"];
+
+        return lookup;
+    }
+
+    private static string NormalizeLevelKey(string input)
+    {
+        var trimmed = input.Trim();
+        var decomposed = trimmed.Normalize(NormalizationForm.FormD);
+        var builder = new StringBuilder(decomposed.Length);
+
+        foreach (var ch in decomposed)
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(ch) != UnicodeCategory.NonSpacingMark)
+            {
+                builder.Append(ch);
+            }
+        }
+
+        return builder.ToString().Normalize(NormalizationForm.FormC);
     }
 
     private static int FindTierIndex(int totalXp)

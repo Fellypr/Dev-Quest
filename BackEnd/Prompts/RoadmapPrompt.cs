@@ -1,6 +1,7 @@
 #nullable enable
 using System.Text;
 using BackEnd.DTOs.v1;
+using BackEnd.services;
 
 namespace BackEnd.Prompts;
 
@@ -55,14 +56,14 @@ public static class RoadmapPrompt
     /// <param name="specialty">Especialidade (ex: Backend, Frontend, DevOps, Fullstack, Mobile)</param>
     /// <param name="stack">Stack tecnológica ou framework (ex: .NET, ASP.NET Core, React, Node.js)</param>
     /// <param name="language">Linguagem de programação principal (ex: C#, TypeScript, Python)</param>
-    /// <param name="experienceLevel">Nível de proficiência atual (ex: Iniciante, Júnior, Pleno)</param>
+    /// <param name="experienceLevel">Nível de proficiência atual (ex: Estagiário III, Júnior III, Pleno III, Sênior III)</param>
     /// <param name="additionalGoals">Objetivos adicionais ou foco específico (opcional)</param>
     /// <returns>Texto estruturado pronto para a mensagem de usuário.</returns>
     public static string BuildUserCommand(
         string specialty,
         string stack,
         string language,
-        string experienceLevel = "Não informado",
+        string experienceLevel = GamificationService.NotInformedLevelTitle,
         int totalXp = 0,
         int minXpBudget = 200,
         int maxXpBudget = 350,
@@ -95,7 +96,7 @@ public static class RoadmapPrompt
         string specialty,
         string stack,
         string language,
-        string experienceLevel = "Não informado",
+        string experienceLevel = GamificationService.NotInformedLevelTitle,
         int totalXp = 0,
         int minXpBudget = 200,
         int maxXpBudget = 350,
@@ -121,7 +122,7 @@ public static class RoadmapPrompt
     private static string SanitizeInput(string? input)
     {
         if (string.IsNullOrWhiteSpace(input))
-            return "Não informado";
+            return GamificationService.NotInformedLevelTitle;
 
         return input
             .Trim()

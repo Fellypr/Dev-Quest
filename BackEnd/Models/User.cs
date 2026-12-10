@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using BackEnd.services;
 
 namespace BackEnd.Models
 {
@@ -11,8 +12,8 @@ namespace BackEnd.Models
         public string Password { get; set; }
 
         public int TotalXp { get; set; } = 0;
-        public int LevelNumber { get; set; } = 1;
-        public string LevelTitle { get; set; } = "Não indentificado";
+        public int LevelNumber { get; set; } = 0;
+        public string LevelTitle { get; set; } = GamificationService.NotInformedLevelTitle;
 
         public ICollection<UserTechProfile> UserTechProfiles { get; set; }
         public ICollection<RefreshToken> RefreshTokens { get; set; } = new List<RefreshToken>();
