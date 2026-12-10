@@ -8,5 +8,6 @@ namespace BackEnd.interfaces
         Task<ApiResponse<UserV1Response>> Authenticate(UserV1Dto userDto, string? ipAddress = null);
         Task<ApiResponse<UserV1Response>> RefreshToken(string? refreshToken, string? ipAddress = null);
         Task<ApiResponse<bool>> RevokeToken(string? refreshToken, string? ipAddress = null);
+        Task<ApiResponse<UserProfileV1Dto>> GetUserProfileAsync(int userId, CancellationToken cancellationToken = default);
     }
 }

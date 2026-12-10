@@ -12,12 +12,18 @@ namespace BackEnd.services
     {
         private readonly AppDbContext _context;
         private readonly IJwtService _jwtService;
+        private readonly IGamificationService _gamificationService;
         private readonly ILogger<AuthService> _logger;
 
-        public AuthService(AppDbContext context, IJwtService jwtService, ILogger<AuthService> logger)
+        public AuthService(
+            AppDbContext context,
+            IJwtService jwtService,
+            IGamificationService gamificationService,
+            ILogger<AuthService> logger)
         {
             _context = context;
             _jwtService = jwtService;
+            _gamificationService = gamificationService;
             _logger = logger;
         }
 
@@ -54,6 +60,9 @@ namespace BackEnd.services
             {
                 UserName = user.UserName,
                 Email = user.Email,
+                TotalXp = user.TotalXp,
+                LevelNumber = user.LevelNumber,
+                LevelTitle = user.LevelTitle,
                 Token = accessToken,
                 RefreshToken = rawRefreshToken,
                 RefreshTokenExpiresAt = refreshTokenEntity.ExpiresAt
@@ -87,6 +96,9 @@ namespace BackEnd.services
             {
                 UserName = userExist.UserName,
                 Email = userExist.Email,
+                TotalXp = userExist.TotalXp,
+                LevelNumber = userExist.LevelNumber,
+                LevelTitle = userExist.LevelTitle,
                 Token = accessToken,
                 RefreshToken = rawRefreshToken,
                 RefreshTokenExpiresAt = refreshTokenEntity.ExpiresAt
@@ -158,6 +170,9 @@ namespace BackEnd.services
             {
                 UserName = tokenEntity.User.UserName,
                 Email = tokenEntity.User.Email,
+                TotalXp = tokenEntity.User.TotalXp,
+                LevelNumber = tokenEntity.User.LevelNumber,
+                LevelTitle = tokenEntity.User.LevelTitle,
                 Token = newAccessToken,
                 RefreshToken = newRawRefreshToken,
                 RefreshTokenExpiresAt = newRefreshTokenEntity.ExpiresAt
@@ -186,6 +201,51 @@ namespace BackEnd.services
             }
 
             return ApiResponse<bool>.Ok(true, "Sessão encerrada com sucesso.");
+        }
+
+        public async Task<ApiResponse<UserProfileV1Dto>> GetUserProfileAsync(int userId, CancellationToken cancellationToken = default)
+        {
+            var user = await _context.AppUsers
+                .AsNoTracking()
+                .FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
+
+            if (user == null)
+            {
+                return ApiResponse<UserProfileV1Dto>.Erro("Usuário não encontrado.");
+            }
+
+            bool isNewUser = user.LevelNumber <= 0
+                || string.IsNullOrWhiteSpace(user.LevelTitle)
+                || string.Equals(user.LevelTitle.Trim(), GamificationService.NotInformedLevelTitle, StringComparison.OrdinalIgnoreCase);
+
+            if (isNewUser)
+            {
+                var newUserProfile = new UserProfileV1Dto
+                {
+                    UserName = user.UserName,
+                    Email = user.Email,
+                    TotalXp = user.TotalXp,
+                    LevelNumber = 0,
+                    LevelTitle = GamificationService.NotInformedLevelTitle,
+                    NextLevelMinXp = null
+                };
+
+                return ApiResponse<UserProfileV1Dto>.Ok(newUserProfile, "Perfil carregado com sucesso.");
+            }
+
+            var levelInfo = _gamificationService.CalculateLevel(user.TotalXp);
+
+            var profile = new UserProfileV1Dto
+            {
+                UserName = user.UserName,
+                Email = user.Email,
+                TotalXp = user.TotalXp,
+                LevelNumber = user.LevelNumber,
+                LevelTitle = user.LevelTitle,
+                NextLevelMinXp = levelInfo.NextLevelMinXp
+            };
+
+            return ApiResponse<UserProfileV1Dto>.Ok(profile, "Perfil carregado com sucesso.");
         }
     }
 }
