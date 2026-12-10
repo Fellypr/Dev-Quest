@@ -14,15 +14,18 @@ public class RoadmapService : IRoadmapService
 {
     private readonly AppDbContext _context;
     private readonly IAiRequestService _aiRequestService;
+    private readonly IGamificationService _gamificationService;
     private readonly ILogger<RoadmapService> _logger;
 
     public RoadmapService(
         AppDbContext context,
         IAiRequestService aiRequestService,
+        IGamificationService gamificationService,
         ILogger<RoadmapService> logger)
     {
         _context = context;
         _aiRequestService = aiRequestService;
+        _gamificationService = gamificationService;
         _logger = logger;
     }
 
@@ -43,18 +46,49 @@ public class RoadmapService : IRoadmapService
             return ApiResponse<CreateRoadmapResponseV1Dto>.Erro("Especialidade, stack e linguagem são campos obrigatórios.");
         }
 
-        var userExists = await _context.AppUsers.AnyAsync(u => u.Id == userId, cancellationToken);
-        if (!userExists)
+        var user = await _context.AppUsers.FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
+        if (user == null)
         {
             return ApiResponse<CreateRoadmapResponseV1Dto>.Erro("Usuário não encontrado.");
         }
+        var isNewUser = IsNewUser(user);
 
-        var experienceLevel = string.IsNullOrWhiteSpace(request.ExperienceLevel) ? "Estagiario" : request.ExperienceLevel.Trim();
+        InitialLevelPlacementDto? initialPlacement = null;
+        XpBudgetDto effectiveXpBudget;
+        string effectiveExperienceLevel;
+        int effectiveTotalXp;
+
+        if (isNewUser)
+        {
+            initialPlacement = _gamificationService.ResolveInitialLevelPlacement(request.ExperienceLevel);
+            if (initialPlacement == null)
+            {
+                var validInitialLevels = string.Join(", ", _gamificationService.ValidInitialExperienceLevels);
+                return ApiResponse<CreateRoadmapResponseV1Dto>.Erro(
+                    $"Nível de experiência inicial inválido ou não informado. Para o primeiro roadmap, escolha um dos 4 níveis de entrada (Tier III): {validInitialLevels}.");
+            }
+
+            effectiveXpBudget = initialPlacement.XpBudget;
+            effectiveExperienceLevel = initialPlacement.LevelTitle;
+            effectiveTotalXp = initialPlacement.InitialXp;
+        }
+        else
+        {
+            // Calcula o nível real e o teto de XP permitido com base no saldo do usuário
+            effectiveXpBudget = _gamificationService.CalculateRoadmapXpBudget(user.TotalXp);
+            effectiveExperienceLevel = effectiveXpBudget.LevelTitle;
+            effectiveTotalXp = user.TotalXp;
+        }
+
         var messages = RoadmapPrompt.CreateMessages(
             request.Specialty.Trim(),
             request.Stack.Trim(),
             request.Language.Trim(),
-            experienceLevel
+            effectiveExperienceLevel,
+            effectiveTotalXp,
+            effectiveXpBudget.MinXpBudget,
+            effectiveXpBudget.MaxXpBudget,
+            effectiveXpBudget.TargetXpBudget
         );
 
         var aiRequest = new AiCompletionRequestV1Dto(
@@ -73,13 +107,17 @@ public class RoadmapService : IRoadmapService
         {
             var options = new JsonSerializerOptions
             {
-                PropertyNameCaseInsensitive = true
+                PropertyNameCaseInsensitive = true,
+                NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.AllowReadingFromString
             };
             aiRoadmap = JsonSerializer.Deserialize<AiRoadmapOutputDto>(aiResponse.Dados, options);
         }
         catch (JsonException ex)
         {
-            _logger.LogError(ex, "Erro ao desserializar JSON do roadmap gerado pela IA.");
+            var preview = aiResponse.Dados.Length > 500
+                ? aiResponse.Dados[..500] + "..."
+                : aiResponse.Dados;
+            _logger.LogError(ex, "Erro ao desserializar JSON do roadmap gerado pela IA. Prévia recebida: {Preview}", preview);
             return ApiResponse<CreateRoadmapResponseV1Dto>.Erro("A resposta gerada pela IA não possui uma estrutura JSON válida.");
         }
 
@@ -88,43 +126,63 @@ public class RoadmapService : IRoadmapService
             return ApiResponse<CreateRoadmapResponseV1Dto>.Erro("O roadmap gerado pela IA não contém tópicos válidos.");
         }
 
-        await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
-        try
+        // Trava matemática: garante que a soma dos tópicos gerados respeite o orçamento do nível
+        aiRoadmap.Topics = _gamificationService.NormalizeTopicsXpToBudget(
+            aiRoadmap.Topics,
+            effectiveXpBudget.MinXpBudget,
+            effectiveXpBudget.MaxXpBudget);
+
+        UserTechProfile profile;
+        await using (var transaction = await _context.Database.BeginTransactionAsync(cancellationToken))
         {
-            var profile = new UserTechProfile
+            try
             {
-                IdUser = userId,
-                Specialty = request.Specialty.Trim(),
-                Stack = request.Stack.Trim(),
-                Language = request.Language.Trim(),
-                RoadmapTopics = aiRoadmap.Topics.Select(t => new RoadmapTopics
+                if (initialPlacement != null)
                 {
-                    Title = t.Title?.Trim() ?? string.Empty,
-                    Challenge = t.Challenge?.Trim() ?? string.Empty,
-                    PointsXpTotal = t.PointsXpTotal,
-                    PercentProgress = 0,
-                    IsCompleted = false,
-                    RoadmapLessons = (t.Lessons ?? new List<AiLessonOutputDto>()).Select(l => new RoadmapLessons
+                    await _context.Entry(user).ReloadAsync(cancellationToken);
+                    if (IsNewUser(user))
                     {
-                        Subject = l.Subject?.Trim() ?? string.Empty,
-                        ExplanationOfTheSubject = l.ExplanationOfTheSubject?.Trim() ?? string.Empty
+                        user.TotalXp = initialPlacement.InitialXp;
+                        user.LevelNumber = initialPlacement.LevelNumber;
+                        user.LevelTitle = initialPlacement.LevelTitle;
+                    }
+                }
+
+                profile = new UserTechProfile
+                {
+                    IdUser = userId,
+                    Specialty = request.Specialty.Trim(),
+                    Stack = request.Stack.Trim(),
+                    Language = request.Language.Trim(),
+                    RoadmapTopics = aiRoadmap.Topics.Select(t => new RoadmapTopics
+                    {
+                        Title = t.Title?.Trim() ?? string.Empty,
+                        Challenge = t.Challenge?.Trim() ?? string.Empty,
+                        PointsXpTotal = t.PointsXpTotal,
+                        PercentProgress = 0,
+                        IsCompleted = false,
+                        RoadmapLessons = (t.Lessons ?? new List<AiLessonOutputDto>()).Select(l => new RoadmapLessons
+                        {
+                            Subject = l.Subject?.Trim() ?? string.Empty,
+                            ExplanationOfTheSubject = l.ExplanationOfTheSubject?.Trim() ?? string.Empty
+                        }).ToList()
                     }).ToList()
-                }).ToList()
-            };
+                };
 
-            _context.UserTechProfiles.Add(profile);
-            await _context.SaveChangesAsync(cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
+                _context.UserTechProfiles.Add(profile);
+                await _context.SaveChangesAsync(cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+            }
+            catch (Exception ex)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                _logger.LogError(ex, "Erro ao persistir o roadmap no banco de dados para o usuário {UserId}.", userId);
+                return ApiResponse<CreateRoadmapResponseV1Dto>.Erro("Ocorreu um erro ao salvar o roadmap no banco de dados.");
+            }
+        }
 
-            var responseDto = MapToResponseDto(profile, experienceLevel);
-            return ApiResponse<CreateRoadmapResponseV1Dto>.Ok(responseDto, "Roadmap gerado e salvo com sucesso.");
-        }
-        catch (Exception ex)
-        {
-            await transaction.RollbackAsync(cancellationToken);
-            _logger.LogError(ex, "Erro ao persistir o roadmap no banco de dados para o usuário {UserId}.", userId);
-            return ApiResponse<CreateRoadmapResponseV1Dto>.Erro("Ocorreu um erro ao salvar o roadmap no banco de dados.");
-        }
+        var responseDto = MapToResponseDto(profile, effectiveExperienceLevel);
+        return ApiResponse<CreateRoadmapResponseV1Dto>.Ok(responseDto, "Roadmap gerado e salvo com sucesso.");
     }
 
     // Recuperar os detalhes completos de uma trilha específica para exibição na tela de estudos do aluno.
@@ -144,7 +202,7 @@ public class RoadmapService : IRoadmapService
             return ApiResponse<CreateRoadmapResponseV1Dto>.Erro("Roadmap não encontrado.");
         }
 
-        var responseDto = MapToResponseDto(profile, profile.User?.Level ?? string.Empty);
+        var responseDto = MapToResponseDto(profile, profile.User?.LevelTitle ?? string.Empty);
         return ApiResponse<CreateRoadmapResponseV1Dto>.Ok(responseDto);
     }
     
@@ -161,8 +219,138 @@ public class RoadmapService : IRoadmapService
             .OrderByDescending(p => p.RoadmapId)
             .ToListAsync(cancellationToken);
 
-        var dtos = profiles.Select(p => MapToResponseDto(p, p.User?.Level ?? string.Empty)).ToList();
+        var dtos = profiles.Select(p => MapToResponseDto(p, p.User?.LevelTitle ?? string.Empty)).ToList();
         return ApiResponse<IEnumerable<CreateRoadmapResponseV1Dto>>.Ok(dtos);
+    }
+
+    public async Task<ApiResponse<CompleteTopicResponseV1Dto>> CompleteTopicAsync(
+        int topicId,
+        int userId,
+        CancellationToken cancellationToken = default)
+    {
+        if (topicId <= 0 || userId <= 0)
+        {
+            return ApiResponse<CompleteTopicResponseV1Dto>.Erro("Identificadores inválidos.");
+        }
+
+        var topic = await _context.RoadmapTopics
+            .Include(t => t.UserTechProfiles)
+            .FirstOrDefaultAsync(t => t.IdTopic == topicId, cancellationToken);
+
+        if (topic == null)
+        {
+            return ApiResponse<CompleteTopicResponseV1Dto>.Erro("Tópico não encontrado.");
+        }
+
+        // Validação estrita de propriedade (BOLA/IDOR)
+        if (topic.UserTechProfiles == null || topic.UserTechProfiles.IdUser != userId)
+        {
+            return ApiResponse<CompleteTopicResponseV1Dto>.Erro("Acesso negado: o tópico não pertence ao usuário autenticado.");
+        }
+
+        var user = await _context.AppUsers
+            .FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
+
+        if (user == null)
+        {
+            return ApiResponse<CompleteTopicResponseV1Dto>.Erro("Usuário não encontrado.");
+        }
+
+        var alreadyTransacted = await _context.UserXpTransactions
+            .AnyAsync(tx => tx.UserId == userId && tx.TopicId == topicId, cancellationToken);
+
+        // Idempotência: se o tópico já foi concluído ou já houve transação de XP, retorna 0 XP ganho
+        if (topic.IsCompleted || alreadyTransacted)
+        {
+            return ApiResponse<CompleteTopicResponseV1Dto>.Ok(
+                BuildCompleteTopicDto(topic.IdTopic, xpEarned: 0, user, leveledUp: false, isCompleted: true),
+                "Tópico já concluído anteriormente.");
+        }
+
+        await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            topic.IsCompleted = true;
+            topic.PercentProgress = 100;
+
+            var xpEarned = Math.Max(0, topic.PointsXpTotal);
+
+            _context.UserXpTransactions.Add(new UserXpTransaction
+            {
+                UserId = userId,
+                TopicId = topicId,
+                XpAmount = xpEarned,
+                CreatedAtUtc = DateTime.UtcNow
+            });
+
+            var previousLevelNumber = user.LevelNumber;
+            user.TotalXp += xpEarned;
+
+            var newLevel = _gamificationService.CalculateLevel(user.TotalXp);
+            var leveledUp = newLevel.LevelNumber > previousLevelNumber;
+
+            if (user.LevelNumber != newLevel.LevelNumber ||
+                !string.Equals(user.LevelTitle, newLevel.LevelTitle, StringComparison.Ordinal))
+            {
+                user.LevelNumber = newLevel.LevelNumber;
+                user.LevelTitle = newLevel.LevelTitle;
+            }
+
+            await _context.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+
+            return ApiResponse<CompleteTopicResponseV1Dto>.Ok(
+                BuildCompleteTopicDto(topic.IdTopic, xpEarned, user, leveledUp, isCompleted: true),
+                "Tópico concluído com sucesso.");
+        }
+        catch (DbUpdateException ex)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+
+            var duplicateTx = await _context.UserXpTransactions
+                .AsNoTracking()
+                .AnyAsync(tx => tx.UserId == userId && tx.TopicId == topicId, cancellationToken);
+
+            if (duplicateTx)
+            {
+                return ApiResponse<CompleteTopicResponseV1Dto>.Ok(
+                    BuildCompleteTopicDto(topic.IdTopic, xpEarned: 0, user, leveledUp: false, isCompleted: true),
+                    "Tópico já concluído anteriormente.");
+            }
+
+            _logger.LogError(ex, "Erro de persistência ao concluir o tópico {TopicId} para o usuário {UserId}.", topicId, userId);
+            return ApiResponse<CompleteTopicResponseV1Dto>.Erro("Ocorreu um erro ao concluir o tópico.");
+        }
+        catch (Exception ex)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            _logger.LogError(ex, "Erro ao concluir o tópico {TopicId} para o usuário {UserId}.", topicId, userId);
+            return ApiResponse<CompleteTopicResponseV1Dto>.Erro("Ocorreu um erro ao concluir o tópico.");
+        }
+    }
+
+    private static bool IsNewUser(Users user) =>
+        user.LevelNumber <= 0
+        || string.IsNullOrWhiteSpace(user.LevelTitle)
+        || string.Equals(user.LevelTitle.Trim(), GamificationService.NotInformedLevelTitle, StringComparison.OrdinalIgnoreCase);
+
+    private static CompleteTopicResponseV1Dto BuildCompleteTopicDto(
+        int topicId,
+        int xpEarned,
+        Users user,
+        bool leveledUp,
+        bool isCompleted)
+    {
+        return new CompleteTopicResponseV1Dto
+        {
+            TopicId = topicId,
+            XpEarned = xpEarned,
+            TotalXp = user.TotalXp,
+            LevelNumber = user.LevelNumber,
+            LevelTitle = user.LevelTitle,
+            LeveledUp = leveledUp,
+            IsCompleted = isCompleted
+        };
     }
 
     private static CreateRoadmapResponseV1Dto MapToResponseDto(UserTechProfile profile, string experienceLevel)
@@ -197,7 +385,7 @@ public class RoadmapService : IRoadmapService
             Specialty = profile.Specialty,
             Stack = profile.Stack,
             Language = profile.Language,
-            ExperienceLevel = !string.IsNullOrWhiteSpace(experienceLevel) ? experienceLevel : profile.User?.Level ?? string.Empty,
+            ExperienceLevel = !string.IsNullOrWhiteSpace(experienceLevel) ? experienceLevel : profile.User?.LevelTitle ?? string.Empty,
             TotalXp = totalXp,
             PercentProgress = overallProgress,
             Topics = topics

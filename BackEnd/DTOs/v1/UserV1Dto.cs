@@ -14,11 +14,24 @@ namespace BackEnd.DTOs.v1
         public string UserName { get; set; }
         public string Email { get; set; }
         public string Token { get; set; }
+        public int TotalXp { get; set; }
+        public int LevelNumber { get; set; }
+        public string LevelTitle { get; set; } = string.Empty;
 
         [JsonIgnore]
         public string? RefreshToken { get; set; }
 
         [JsonIgnore]
         public DateTime? RefreshTokenExpiresAt { get; set; }
+    }
+
+    public class UserProfileV1Dto
+    {
+        public string UserName { get; set; } = string.Empty;
+        public string Email { get; set; } = string.Empty;
+        public int TotalXp { get; set; }
+        public int LevelNumber { get; set; }
+        public string LevelTitle { get; set; } = string.Empty;
+        public int? NextLevelMinXp { get; set; }
     }
 }

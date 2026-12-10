@@ -1,3 +1,6 @@
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Asp.Versioning;
 using BackEnd.interfaces;
@@ -21,7 +24,7 @@ namespace BackEnd.controller
         [HttpPost("register")]
         public async Task<IActionResult> CadastrarUsuario([FromBody] UserV1Dto user)
         {
-            var response = await _auth.RegisterUser(user);
+            var response = await _auth.RegisterUser(user, GetClientIpAddress());
             if (!response.Sucesso)
             {
                return Unauthorized(response);
@@ -38,7 +41,7 @@ namespace BackEnd.controller
         [HttpPost("login")]
         public async Task<IActionResult> Authenticate([FromBody] UserV1Dto userDto)
         {
-            var response = await _auth.Authenticate(userDto);
+            var response = await _auth.Authenticate(userDto, GetClientIpAddress());
             if (!response.Sucesso)
             {
                 return BadRequest(response);
@@ -56,7 +59,7 @@ namespace BackEnd.controller
         public async Task<IActionResult> RefreshToken()
         {
             var refreshToken = Request.Cookies[RefreshTokenCookieName];
-            var response = await _auth.RefreshToken(refreshToken);
+            var response = await _auth.RefreshToken(refreshToken, GetClientIpAddress());
 
             if (!response.Sucesso)
             {
@@ -76,10 +79,55 @@ namespace BackEnd.controller
         public async Task<IActionResult> Logout()
         {
             var refreshToken = Request.Cookies[RefreshTokenCookieName];
-            var response = await _auth.RevokeToken(refreshToken);
+            var response = await _auth.RevokeToken(refreshToken, GetClientIpAddress());
 
             DeleteRefreshTokenCookie();
             return Ok(response);
+        }
+
+        [Authorize]
+        [HttpGet("me")]
+        public async Task<IActionResult> GetMe(CancellationToken cancellationToken)
+        {
+            if (!TryGetAuthenticatedUserId(out var userId))
+            {
+                return Unauthorized(ApiResponse<UserProfileV1Dto>.Erro("Identificador do usuário inválido ou ausente no token."));
+            }
+
+            var response = await _auth.GetUserProfileAsync(userId, cancellationToken);
+            if (!response.Sucesso)
+            {
+                return NotFound(response);
+            }
+
+            return Ok(response);
+        }
+
+        private bool TryGetAuthenticatedUserId(out int userId)
+        {
+            var claimValue = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
+                ?? User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value;
+
+            if (int.TryParse(claimValue, out var parsedClaimId) && parsedClaimId > 0)
+            {
+                userId = parsedClaimId;
+                return true;
+            }
+
+            userId = 0;
+            return false;
+        }
+
+        private string? GetClientIpAddress()
+        {
+            if (Request.Headers.TryGetValue("X-Forwarded-For", out var forwardedFor))
+            {
+                var ip = forwardedFor.ToString().Split(',')[0].Trim();
+                if (!string.IsNullOrEmpty(ip))
+                    return ip;
+            }
+
+            return HttpContext.Connection.RemoteIpAddress?.ToString();
         }
 
         private void SetRefreshTokenCookie(string refreshToken, DateTime expires)

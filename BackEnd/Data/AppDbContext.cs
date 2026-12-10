@@ -9,6 +9,7 @@ namespace BackEnd.Data
         public DbSet<RoadmapTopics> RoadmapTopics {get;set;}
         public DbSet<RoadmapLessons> RoadmapLessons {get;set;}
         public DbSet<RefreshToken> RefreshTokens {get;set;}
+        public DbSet<UserXpTransaction> UserXpTransactions {get;set;}
         public AppDbContext (DbContextOptions<AppDbContext> options) : base(options)
         {}
 
@@ -34,6 +35,23 @@ namespace BackEnd.Data
                 .HasOne(us => us.RoadmapTopics)
                 .WithMany(u => u.RoadmapLessons) 
                 .HasForeignKey(us => us.RoadmapTopicId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // Índice único , garante no banco que um usuário não receba XP duplicado pelo mesmo tópico
+            modelBuilder.Entity<UserXpTransaction>()
+                .HasIndex(tx => new { tx.UserId, tx.TopicId })
+                .IsUnique();
+
+            modelBuilder.Entity<UserXpTransaction>()
+                .HasOne(tx => tx.User)
+                .WithMany(u => u.XpTransactions)
+                .HasForeignKey(tx => tx.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<UserXpTransaction>()
+                .HasOne(tx => tx.Topic)
+                .WithMany()
+                .HasForeignKey(tx => tx.TopicId)
                 .OnDelete(DeleteBehavior.Cascade);
         }
     }

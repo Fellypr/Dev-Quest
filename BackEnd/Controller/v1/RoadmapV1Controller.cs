@@ -3,6 +3,7 @@ using System.Security.Claims;
 using Asp.Versioning;
 using BackEnd.DTOs.v1;
 using BackEnd.interfaces;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace BackEnd.controller;
@@ -95,6 +96,56 @@ public class RoadmapV1Controller : ControllerBase
         }
 
         return Ok(response);
+    }
+
+    [Authorize]
+    [HttpPost("topics/{id:int}/complete")]
+    public async Task<IActionResult> CompleteTopic(
+        [FromRoute] int id,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetAuthenticatedUserId(out var userId))
+        {
+            return Unauthorized(ApiResponse<CompleteTopicResponseV1Dto>.Erro("Usuário não autenticado."));
+        }
+
+        if (id <= 0)
+        {
+            return BadRequest(ApiResponse<CompleteTopicResponseV1Dto>.Erro("Identificador do tópico inválido."));
+        }
+
+        var response = await _roadmapService.CompleteTopicAsync(id, userId, cancellationToken);
+        if (!response.Sucesso)
+        {
+            if (response.Mensagem.Contains("Acesso negado", StringComparison.OrdinalIgnoreCase))
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, response);
+            }
+
+            if (response.Mensagem.Contains("não encontrado", StringComparison.OrdinalIgnoreCase))
+            {
+                return NotFound(response);
+            }
+
+            return BadRequest(response);
+        }
+
+        return Ok(response);
+    }
+
+    private bool TryGetAuthenticatedUserId(out int userId)
+    {
+        var claimValue = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
+            ?? User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value;
+
+        if (int.TryParse(claimValue, out var parsedClaimId) && parsedClaimId > 0)
+        {
+            userId = parsedClaimId;
+            return true;
+        }
+
+        userId = 0;
+        return false;
     }
 
     private bool TryResolveUserId(int? explicitUserId, out int userId)
