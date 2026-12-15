@@ -21,9 +21,9 @@ export function NavbarLandingPage() {
 
   return (
     <header
-      className={`relative z-10 w-full h-20 transition-all duration-300 ${
+      className={`relative z-10 h-20 w-full transition-all duration-300 ${
         scrolled
-          ? "border-b border-white/10 bg-background/85 shadow-lg backdrop-blur-xl"
+          ? "border-b border-border-glass bg-background/85 shadow-md backdrop-blur-xl"
           : "bg-transparent"
       }`}
     >
@@ -34,24 +34,24 @@ export function NavbarLandingPage() {
             alt="Logo DevQuest"
             width={64}
             height={64}
-            className="h-10 w-10 object-contain"
+            className="size-10 object-contain"
           />
 
-          <span className="text-2xl font-bold text-white">
-            Dev<span className="text-brand-blue">Quest</span>
+          <span className="text-h3 font-bold text-fg-primary">
+            Dev<span className="text-primary-500">Quest</span>
           </span>
         </Link>
 
         <div className="ml-auto flex items-center gap-3">
           <Link
             href="/Login"
-            className="rounded-lg px-5 py-2.5 text-sm font-semibold text-[#f2f2f2] transition-all duration-300 hover:-translate-y-1 hover:scale-105 hover:text-white"
+            className="btn px-5 py-2.5 text-fg-primary hover:-translate-y-0.5 hover:text-white"
           >
             Entrar
           </Link>
           <Link
             href="Cadastro_De_Usuario"
-            className="rounded-lg bg-gradient-to-r from-brand-violet to-brand-blue px-5 py-2.5 text-sm font-semibold text-[#f2f2f2] shadow-glow transition-all duration-300 hover:-translate-y-0.5"
+            className="btn btn-brand px-5 py-2.5"
           >
             Testar Gratuitamente
           </Link>

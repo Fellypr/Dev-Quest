@@ -1,135 +1,140 @@
 @import "tailwindcss";
+@import "../styles/tokens.css";
 @source "../src";
 
 @custom-variant dark (&:is(.dark *));
 
+/* ==========================================================================
+   BASE
+   ========================================================================== */
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    color-scheme: dark;
+  }
 
-@theme inline {
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
-  --radius-2xl: calc(var(--radius) + 8px);
-  --radius-3xl: calc(var(--radius) + 12px);
-  --radius-4xl: calc(var(--radius) + 16px);
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
-  --color-destructive-foreground: var(--destructive-foreground);
-  --color-border: var(--border);
-  --color-input: var(--input);
-  --color-ring: var(--ring);
-  --color-ring-offset-background: var(--background);
-  --color-chart-1: var(--chart-1);
-  --color-chart-2: var(--chart-2);
-  --color-chart-3: var(--chart-3);
-  --color-chart-4: var(--chart-4);
-  --color-chart-5: var(--chart-5);
-  --color-sidebar: var(--sidebar);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-brand-blue: var(--brand-blue);
-  --color-brand-violet: var(--brand-violet);
-  --color-brand-fuchsia: var(--brand-fuchsia);
-  --shadow-glow: 0 18px 45px -12px var(--brand-glow);
+  * {
+    border-color: var(--color-border);
+  }
+
+  html,
+  body {
+    overflow-x: hidden;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--color-background);
+    color: var(--color-fg-primary);
+  }
+
+  code,
+  kbd,
+  pre,
+  samp {
+    font-family: var(--font-mono);
+  }
 }
 
-:root {
-  --brand-blue: oklch(0.55 0.26 268);
-  --brand-violet: oklch(0.52 0.27 292);
-  --brand-fuchsia: oklch(0.62 0.26 320);
-  --brand-glow: color-mix(in oklab, var(--brand-violet) 65%, transparent);
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
 }
 
+/* ==========================================================================
+   COMPONENTES — receitas reutilizáveis (ver DESIGN.md § 8)
+   Tamanho/altura e largura ficam no componente (h-10, h-12, w-full...).
+   ========================================================================== */
+@layer components {
+  /* ---------- Buttons ---------- */
+  .btn {
+    @apply inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-md px-4 text-label-lg transition duration-200 select-none;
+    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-background;
+    @apply disabled:cursor-not-allowed disabled:opacity-60;
+  }
 
-:root {
-  --radius: 0.625rem;
-  --background: oklch(0.129 0.042 264.695);
-  --foreground: #f2f2f2;
-  --card: #18133C;
-  --card-foreground: oklch(0.129 0.042 264.695);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.129 0.042 264.695);
-  --primary: oklch(0.208 0.042 265.755);
-  --primary-foreground: oklch(0.984 0.003 247.858);
-  --secondary: oklch(0.968 0.007 247.896);
-  --secondary-foreground: oklch(0.208 0.042 265.755);
-  --muted: oklch(0.968 0.007 247.896);
-  --muted-foreground: oklch(0.554 0.046 257.417);
-  --accent: oklch(0.968 0.007 247.896);
-  --accent-foreground: oklch(0.208 0.042 265.755);
-  --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: oklch(0.984 0.003 247.858);
-  --border: #2D294F;
-  --input: oklch(0.929 0.013 255.508);
-  --ring: oklch(0.704 0.04 256.788);
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(0.984 0.003 247.858);
-  --sidebar-foreground: oklch(0.129 0.042 264.695);
-  --sidebar-primary: oklch(0.208 0.042 265.755);
-  --sidebar-primary-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-accent: oklch(0.968 0.007 247.896);
-  --sidebar-accent-foreground: oklch(0.208 0.042 265.755);
-  --sidebar-border: oklch(0.929 0.013 255.508);
-  --sidebar-ring: oklch(0.704 0.04 256.788);
+  /* CTA principal de marca — no máximo um por tela */
+  .btn-brand {
+    @apply bg-gradient-brand text-on-primary shadow-glow;
+    @apply hover:-translate-y-0.5 hover:brightness-110 active:translate-y-0 disabled:hover:translate-y-0 disabled:hover:brightness-100;
+  }
+
+  /* Ação primária de fluxo (Continuar, Iniciar) */
+  .btn-primary {
+    @apply bg-primary-600 text-on-primary shadow-sm hover:bg-primary-500 active:scale-[0.98] disabled:hover:bg-primary-600;
+  }
+
+  /* Ação secundária com cor de marca */
+  .btn-outline {
+    @apply border border-primary-700 text-primary-400 hover:border-primary-400 hover:bg-primary-950;
+  }
+
+  /* Ação neutra (Voltar, Cancelar) */
+  .btn-ghost {
+    @apply border border-border text-fg-secondary hover:border-primary-500 hover:text-fg-primary;
+  }
+
+  /* Ação neutra sobre mídia/vidro */
+  .btn-glass {
+    @apply border border-border-glass bg-surface-glass text-fg-secondary backdrop-blur-md hover:bg-surface-glass-hover hover:text-fg-primary;
+  }
+
+  /* Ação destrutiva suave (Sair) */
+  .btn-danger {
+    @apply border border-error-500/40 bg-error-950/40 text-error-fg hover:bg-error-950/70 focus-visible:ring-error-fg;
+  }
+
+  /* Botão somente ícone */
+  .btn-icon {
+    @apply inline-flex shrink-0 cursor-pointer items-center justify-center rounded-sm text-fg-muted transition duration-200 hover:bg-surface-glass hover:text-fg-primary;
+    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus;
+  }
+
+  /* ---------- Inputs ---------- */
+  .field-label {
+    @apply mb-2 block text-label-lg text-fg-primary;
+  }
+
+  .field {
+    @apply flex h-12 items-center gap-3 rounded-md border border-border-glass bg-surface-hover/80 px-4 text-fg-muted transition duration-200;
+    @apply focus-within:border-focus focus-within:bg-surface-muted focus-within:ring-3 focus-within:ring-focus/20;
+  }
+
+  .field[data-invalid="true"] {
+    @apply border-error/70 focus-within:border-error-fg focus-within:ring-error/20;
+  }
+
+  .field-input {
+    @apply h-full min-w-0 flex-1 bg-transparent text-body-md font-medium text-fg-primary outline-none placeholder:text-fg-muted;
+  }
+
+  .field-error {
+    @apply mt-2 text-label-sm text-error-fg;
+  }
+
+  /* ---------- Surfaces ---------- */
+  .card {
+    @apply rounded-lg border border-border-subtle bg-surface;
+  }
+
+  .card-interactive {
+    @apply transition-colors hover:border-border-strong;
+  }
+
+  .glass-panel {
+    @apply rounded-xl border border-border-glass bg-surface-elevated/80 shadow-lg backdrop-blur-2xl;
+  }
+
+  /* ---------- Text helpers ---------- */
+  .kicker {
+    @apply text-label-sm text-tertiary-400;
+  }
 }
 
-.dark {
-  --background: oklch(0.129 0.042 264.695);
-  --foreground: oklch(0.984 0.003 247.858);
-  --card: oklch(0.208 0.042 265.755);
-  --card-foreground: oklch(0.984 0.003 247.858);
-  --popover: oklch(0.208 0.042 265.755);
-  --popover-foreground: oklch(0.984 0.003 247.858);
-  --primary: oklch(0.929 0.013 255.508);
-  --primary-foreground: oklch(0.208 0.042 265.755);
-  --secondary: oklch(0.279 0.041 260.031);
-  --secondary-foreground: oklch(0.984 0.003 247.858);
-  --muted: oklch(0.279 0.041 260.031);
-  --muted-foreground: oklch(0.704 0.04 256.788);
-  --accent: oklch(0.279 0.041 260.031);
-  --accent-foreground: oklch(0.984 0.003 247.858);
-  --destructive: oklch(0.704 0.191 22.216);
-  --destructive-foreground: oklch(0.984 0.003 247.858);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.551 0.027 264.364);
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.208 0.042 265.755);
-  --sidebar-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-accent: oklch(0.279 0.041 260.031);
-  --sidebar-accent-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.551 0.027 264.364);
-}
-
+/* ==========================================================================
+   ANIMAÇÕES
+   ========================================================================== */
 @keyframes hero-title-reveal {
   0% {
     opacity: 0;
@@ -144,16 +149,8 @@
 }
 
 .animate-hero-title {
-  animation: hero-title-reveal 1.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: hero-title-reveal 1.4s var(--ease-out-expo) both;
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .animate-hero-title {
-    animation: none;
-  }
-}
-
-
 
 @keyframes typewriter-char-in {
   0% {
@@ -196,13 +193,13 @@
 .animate-typewriter-char {
   display: inline-block;
   white-space: pre;
-  animation: typewriter-char-in 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: typewriter-char-in 0.42s var(--ease-out-expo) both;
 }
 
 .animate-typewriter-word {
   display: inline-block;
   white-space: pre;
-  animation: typewriter-word-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: typewriter-word-in 0.5s var(--ease-out-expo) both;
 }
 
 .typewriter-cursor {
@@ -216,6 +213,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .animate-hero-title,
   .animate-typewriter-char,
   .animate-typewriter-word,
   .typewriter-cursor {
@@ -230,33 +228,9 @@
   }
 }
 
-@layer base {
-  html {
-    scroll-behavior: smooth;
-  }
-
-  * {
-    border-color: var(--color-border);
-  }
-
-  html,
-  body {
-    overflow-x: hidden;
-  }
-
-  body {
-    background-color: var(--color-background);
-    color: var(--color-foreground);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
-}
-
-/* Fan Carousel */
+/* ==========================================================================
+   FAN CAROUSEL (PracticeAreaCarousel)
+   ========================================================================== */
 .fan-layout {
   height: 14rem;
   perspective: 1200px;
@@ -266,9 +240,9 @@
   position: absolute;
   width: 6rem;
   height: 8.5rem;
-  border-radius: 0.75rem;
+  border-radius: var(--radius-lg);
   overflow: hidden;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.3);
+  box-shadow: var(--shadow-md);
   will-change: transform, opacity;
   transform-origin: center bottom;
   cursor: pointer;
@@ -276,7 +250,7 @@
 }
 
 .fan-card:hover {
-  box-shadow: 0 12px 48px rgba(101, 89, 255, 0.3), 0 4px 12px rgba(0, 0, 0, 0.4);
+  box-shadow: var(--shadow-glow);
 }
 
 @media (min-width: 480px) {
@@ -296,5 +270,5 @@
 
 @media (min-width: 1024px) {
   .fan-layout { height: 25rem; }
-  .fan-card { width: 14rem; height: 15rem; border-radius: 1rem; }
+  .fan-card { width: 14rem; height: 15rem; border-radius: var(--radius-xl); }
 }

@@ -14,28 +14,22 @@ export function AuthRegisterForm() {
   const [remember, setRemember] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
   const { register, handleSubmit, errors, isSubmitting, errorMessage, handleErrorClose, handleSuccessClose ,isSuccess} = useRegister()
-  const inputWrapperClass = (hasError?: boolean) =>
-    `group flex h-12 items-center gap-3 rounded-lg border bg-[#080c1f]/80 px-4 text-[#aeb4c8] transition duration-200 focus-within:bg-[#0d1230] ${hasError
-      ? "border-red-500/70 focus-within:border-red-400 focus-within:shadow-[0_0_0_3px_rgba(248,113,113,0.16)]"
-      : "border-white/10 focus-within:border-[#7657ff] focus-within:shadow-[0_0_0_3px_rgba(118,87,255,0.18)]"
-    }`;
-
-  const errorMessageClass = "mt-2 text-xs font-semibold text-red-400";
+  const errorMessageClass = "field-error";
 
 
 
   return (
     <main className="flex min-h-screen w-full items-center justify-center px-5 py-8 sm:px-8 lg:px-10 xl:px-14">
-      <section className="relative w-full max-w-90 md:max-w-130 overflow-hidden rounded-2xl border border-white/10 bg-[#0b1024]/82 px-6 py-7 shadow-[0_28px_90px_rgba(0,0,0,0.5),inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-2xl sm:px-8 sm:py-8">
-        <div className="pointer-events-none absolute -right-28 -top-24 h-72 w-72 rounded-full bg-[#0077ff]/20 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-28 -left-20 h-72 w-72 rounded-full bg-[#8f3cff]/18 blur-3xl" />
+      <section className="glass-panel relative w-full max-w-90 overflow-hidden px-6 py-7 md:max-w-130 sm:px-8 sm:py-8">
+        <div className="pointer-events-none absolute -right-28 -top-24 h-72 w-72 rounded-full bg-secondary-500/20 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-28 -left-20 h-72 w-72 rounded-full bg-tertiary-600/20 blur-3xl" />
 
         <div className="relative z-10">
-          <h2 className="text-[1.75rem] font-black leading-tight text-white sm:text-[2rem]">
+          <h2 className="text-h2 text-fg-primary sm:text-h1">
             Criar sua conta
           </h2>
 
-          <p className="mt-3 text-sm leading-6 text-[#b8bdd2] sm:text-base">
+          <p className="mt-3 text-body-md text-fg-secondary sm:text-body-lg">
             Comece sua jornada de aprendizado agora mesmo.
           </p>
 
@@ -44,12 +38,12 @@ export function AuthRegisterForm() {
               <div className="flex min-w-0 flex-1 basis-1/2 flex-col">
                 <label
                   htmlFor="email"
-                  className="mb-2 block text-sm font-bold text-white"
+                  className="field-label"
                 >
                   E-mail
                 </label>
-                <div className={inputWrapperClass(!!errors.Email)}>
-                  <Mail className="h-5 w-5 shrink-0" strokeWidth={1.8} />
+                <div className="group field" data-invalid={!!errors.Email}>
+                  <Mail className="size-5 shrink-0" strokeWidth={1.8} />
 
                   <input
                     id="email"
@@ -57,7 +51,7 @@ export function AuthRegisterForm() {
                     aria-invalid={!!errors.Email}
                     aria-describedby={errors.Email ? "email-error" : undefined}
                     placeholder="seu@email.com"
-                    className="h-full min-w-0 flex-1 bg-transparent text-sm font-medium text-white outline-none placeholder:text-[#81879c]"
+                    className="field-input"
                     {...register("Email")}
                   />
                 </div>
@@ -71,12 +65,12 @@ export function AuthRegisterForm() {
               <div className="flex min-w-0 flex-1 basis-1/2 flex-col">
                 <label
                   htmlFor="email-confirmation"
-                  className="mb-2 block text-sm font-bold text-white"
+                  className="field-label"
                 >
                   Nome de Usuario
                 </label>
-                <div className={inputWrapperClass(!!errors.FirtName)}>
-                  <User className="h-5 w-5 shrink-0" strokeWidth={1.8} />
+                <div className="group field" data-invalid={!!errors.FirtName}>
+                  <User className="size-5 shrink-0" strokeWidth={1.8} />
                   <input
                     id="email-confirmation"
                     aria-invalid={!!errors.FirtName}
@@ -84,7 +78,7 @@ export function AuthRegisterForm() {
                       errors.FirtName ? "username-error" : undefined
                     }
                     placeholder="Usuario123"
-                    className="h-full min-w-0 flex-1 bg-transparent text-sm font-medium text-white outline-none placeholder:text-[#81879c]"
+                    className="field-input"
                     {...register("FirtName")}
                   />
                 </div>
@@ -99,12 +93,12 @@ export function AuthRegisterForm() {
             <div>
               <label
                 htmlFor="password"
-                className="mb-2 block text-sm font-bold text-white"
+                className="field-label"
               >
                 Senha
               </label>
-              <div className={inputWrapperClass(!!errors.Password)}>
-                <Lock className="h-5 w-5 shrink-0" strokeWidth={1.8} />
+              <div className="group field" data-invalid={!!errors.Password}>
+                <Lock className="size-5 shrink-0" strokeWidth={1.8} />
                 <input
                   id="password"
                   type={showPassword ? "text" : "password"}
@@ -113,19 +107,19 @@ export function AuthRegisterForm() {
                     errors.Password ? "password-error" : undefined
                   }
                   placeholder="Digite sua senha"
-                  className="h-full min-w-0 flex-1 bg-transparent text-sm font-medium text-white outline-none placeholder:text-[#81879c]"
+                  className="field-input"
                   {...register("Password")}
                 />
                 <button
                   type="button"
                   aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
                   onClick={() => setShowPassword((current) => !current)}
-                  className="-mr-1 grid h-8 w-8 shrink-0 place-items-center rounded-md text-[#b2b6c8] transition hover:bg-white/5 hover:text-white"
+                  className="btn-icon -mr-1 size-8"
                 >
                   {showPassword ? (
-                    <EyeOff className="h-5 w-5" strokeWidth={1.8} />
+                    <EyeOff className="size-5" strokeWidth={1.8} />
                   ) : (
-                    <Eye className="h-5 w-5" strokeWidth={1.8} />
+                    <Eye className="size-5" strokeWidth={1.8} />
                   )}
                 </button>
               </div>
@@ -139,9 +133,9 @@ export function AuthRegisterForm() {
             <div className="flex items-center justify-between gap-3">
               <label
                 htmlFor="remember"
-                className="flex cursor-pointer items-center gap-2.5 text-sm font-medium text-[#b9bbc9]"
+                className="flex cursor-pointer items-center gap-2.5 text-body-md font-medium text-fg-secondary"
               >
-                <span className="relative grid h-5 w-5 place-items-center">
+                <span className="relative grid size-5 place-items-center">
                   <input
                     id="remember"
                     type="checkbox"
@@ -149,9 +143,9 @@ export function AuthRegisterForm() {
                     onChange={(e) => setRemember(e.target.checked)}
                     className="peer sr-only"
                   />
-                  <span className="h-5 w-5 rounded-md border border-white/15 bg-[#10142b] transition peer-checked:border-[#6b4cff] peer-checked:bg-[#654cff]" />
+                  <span className="size-5 rounded-sm border border-border-glass bg-surface-muted transition peer-checked:border-selected peer-checked:bg-selected peer-focus-visible:ring-2 peer-focus-visible:ring-focus" />
                   <Check
-                    className="pointer-events-none absolute h-3.5 w-3.5 text-white opacity-0 transition peer-checked:opacity-100"
+                    className="pointer-events-none absolute size-3.5 text-on-primary opacity-0 transition peer-checked:opacity-100"
                     strokeWidth={3}
                   />
                 </span>
@@ -162,18 +156,18 @@ export function AuthRegisterForm() {
             <button
               type="submit"
               disabled={isSubmitting || isSuccess}
-              className="mt-1 flex h-13 w-full items-center justify-center gap-2 rounded-lg bg-[linear-gradient(100deg,#9d38ff_0%,#654cff_48%,#0077ff_100%)] text-base font-black text-white shadow-[0_18px_44px_rgba(0,82,255,0.28)] transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_24px_58px_rgba(100,60,255,0.38)] focus:outline-none focus:ring-2 focus:ring-[#835cff]/60 hover:cursor-pointer disabled:cursor-not-allowed disabled:opacity-75"
+              className="btn btn-brand mt-1 h-13 w-full text-body-lg font-bold"
             >
-              <LogIn className="h-5 w-5" strokeWidth={2.2} />
+              <LogIn className="size-5" strokeWidth={2.2} />
               {isSubmitting ? "Cadastrando..." : isSuccess ? "Acessando..." : "Cadastrar"}
             </button>
           </form>
 
-          <p className="mt-7 text-center text-sm font-medium text-[#aeb1c1]">
+          <p className="mt-7 text-center text-body-md font-medium text-fg-muted">
             Já tem uma conta?{" "}
             <Link
               href="/Login"
-              className="font-bold text-[#9b85ff] transition hover:text-[#c2b6ff]"
+              className="font-bold text-fg-link transition hover:text-fg-link-hover"
             >
               Login
             </Link>

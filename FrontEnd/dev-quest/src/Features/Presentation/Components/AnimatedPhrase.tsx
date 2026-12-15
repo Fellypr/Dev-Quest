@@ -117,7 +117,7 @@ export function AnimatedPhrase({
     <div className="w-full h-screen flex items-center justify-center relative overflow-hidden">
       <h1
         style={getStyles()}
-        className="text-2xl sm:text-3xl md:text-4xl font-bold text-center px-7 max-w-5xl z-10"
+        className="z-10 max-w-5xl px-7 text-center text-h3 font-bold text-fg-primary sm:text-h2 md:text-h1"
       >
         {text}
       </h1>

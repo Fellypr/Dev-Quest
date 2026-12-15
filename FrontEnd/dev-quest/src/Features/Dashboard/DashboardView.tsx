@@ -21,7 +21,7 @@ export function DashboardMain() {
         <HeaderDashboard />
 
         {activeView === "home" && (
-          <Suspense fallback={<div className="p-8 text-[#a3adc7]">Carregando trilhas...</div>}>
+          <Suspense fallback={<div className="p-8 text-body-md text-fg-secondary">Carregando trilhas...</div>}>
             <HomeDashboardView
               onCreateRoadmap={() => setActiveView("criar-roadmap")}
             />

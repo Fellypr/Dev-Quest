@@ -87,7 +87,7 @@ function getSlotConfig(totalCards: number, slot: number) {
 }
 
 const ARROW_CLASSES =
-  "relative flex items-center justify-center rounded-full border-[1.5px] border-white/10 bg-white/5 backdrop-blur-[16px] text-white/55 cursor-pointer shrink-0 z-30 outline-none shadow-[0_4px_20px_rgba(0,0,0,0.4)] hover:border-white/25 hover:text-white/80 active:opacity-70 transition-colors duration-300 before:content-[''] before:absolute before:inset-[3px] before:rounded-full before:border before:border-white/[0.04] before:pointer-events-none";
+  "relative flex items-center justify-center rounded-full border-[1.5px] border-border-glass bg-surface-glass backdrop-blur-md text-fg-secondary cursor-pointer shrink-0 z-30 outline-none shadow-sm hover:border-border-glass-strong hover:text-fg-primary focus-visible:ring-2 focus-visible:ring-focus active:opacity-70 transition-colors duration-300 before:content-[''] before:absolute before:inset-[3px] before:rounded-full before:border before:border-border-glass before:pointer-events-none";
 
 export function PracticeAreaCarousel({
   cards,
@@ -398,8 +398,8 @@ export function PracticeAreaCarousel({
                   />
                 )}
 
-                <div className="absolute inset-0 z-10 flex items-end justify-center pb-4 px-2">
-                  <span className="rounded-md bg-black/50 px-3 py-1 text-[10px] sm:text-sm font-semibold text-white backdrop-blur-md shadow-sm border border-white/10 text-center">
+                <div className="absolute inset-0 z-10 flex items-end justify-center px-2 pb-4">
+                  <span className="rounded-sm border border-border-glass bg-overlay px-3 py-1 text-center text-caption font-semibold text-fg-primary shadow-sm backdrop-blur-md sm:text-label-lg">
                     {card.label}
                   </span>
                 </div>
@@ -451,8 +451,8 @@ export function PracticeAreaCarousel({
                 key={i}
                 className={`h-2 w-2 rounded-full transition-all duration-300 ${
                   i === centerIndex
-                    ? "scale-[1.3] bg-white/80"
-                    : "bg-white/15"
+                    ? "scale-[1.3] bg-fg-primary"
+                    : "bg-fg-muted/30"
                 }`}
               />
             ))}

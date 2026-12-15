@@ -47,25 +47,25 @@ export function CardSuccess({
     <div
       role="alert"
       aria-live="polite"
-      className={`relative flex w-full max-w-[380px] min-w-[300px] min-h-[110px] max-h-[160px] flex-col justify-between overflow-hidden rounded-2xl border border-white/10 bg-[#0b1024]/90 p-5 shadow-[0_24px_60px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.12)] backdrop-blur-2xl transition-all duration-300 animate-in fade-in zoom-in-95 ${className}`}
+      className={`glass-panel relative flex min-h-28 max-h-40 w-full min-w-[300px] max-w-[380px] flex-col justify-between overflow-hidden border-success/30 bg-surface-elevated/90 p-5 transition-all duration-300 animate-in fade-in zoom-in-95 ${className}`}
     >
       {/* Iluminação de fundo (Radial Glows) */}
-      <div className="pointer-events-none absolute -top-10 -right-8 h-28 w-28 rounded-full bg-emerald-500/15 blur-2xl" />
-      <div className="pointer-events-none absolute -bottom-10 -left-8 h-28 w-28 rounded-full bg-[#654cff]/20 blur-2xl" />
+      <div className="pointer-events-none absolute -top-10 -right-8 size-28 rounded-full bg-success/15 blur-2xl" />
+      <div className="pointer-events-none absolute -bottom-10 -left-8 size-28 rounded-full bg-primary-500/20 blur-2xl" />
 
       {/* Conteúdo Principal */}
       <div className="relative z-10 flex items-start gap-3.5">
-        {/* Ícone de Sucesso estilizado com gradiente e anel pulsante */}
-        <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-tr from-emerald-500 to-teal-400 text-white shadow-[0_0_18px_rgba(16,185,129,0.45)] ring-4 ring-emerald-500/15">
-          <Check className="h-5 w-5 stroke-[2.8]" />
+        {/* Ícone de Sucesso */}
+        <div className="relative flex size-10 shrink-0 items-center justify-center rounded-lg bg-success text-on-primary shadow-sm ring-4 ring-success/15">
+          <Check className="size-5 stroke-[2.8]" />
         </div>
 
         {/* Textos */}
-        <div className="flex-1 min-w-0 pr-1">
-          <h4 className="text-sm font-bold text-white tracking-tight sm:text-[0.95rem]">
+        <div className="min-w-0 flex-1 pr-1">
+          <h4 className="text-label-lg font-bold tracking-tight text-fg-primary">
             {title}
           </h4>
-          <p className="mt-1 text-xs leading-relaxed text-[#b8bdd2] break-words">
+          <p className="mt-1 break-words text-body-sm text-fg-secondary">
             {message}
           </p>
         </div>
@@ -76,18 +76,18 @@ export function CardSuccess({
             type="button"
             onClick={onClose}
             aria-label="Fechar notificação"
-            className="-mr-1.5 -mt-1.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[#81879c] transition duration-200 hover:bg-white/10 hover:text-white focus:outline-none focus:ring-1 focus:ring-white/20"
+            className="btn-icon -mr-1.5 -mt-1.5 size-7"
           >
-            <X className="h-4 w-4" />
+            <X className="size-4" />
           </button>
         )}
       </div>
 
       {/* Barra de Progresso Fluida */}
       {showProgressBar && autoCloseDuration > 0 && (
-        <div className="relative z-10 mt-3 h-1 w-full overflow-hidden rounded-full bg-white/5">
+        <div className="relative z-10 mt-3 h-1 w-full overflow-hidden rounded-full bg-surface-glass">
           <div
-            className="h-full rounded-full bg-gradient-to-r from-emerald-500 via-[#654cff] to-[#0077ff] shadow-[0_0_8px_rgba(16,185,129,0.6)] transition-[width] duration-75 ease-linear"
+            className="h-full rounded-full bg-success transition-[width] duration-75 ease-linear"
             style={{ width: `${progress}%` }}
           />
         </div>

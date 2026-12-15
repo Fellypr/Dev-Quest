@@ -11,7 +11,7 @@ interface DynamicBackgroundProps {
 export function DynamicBackground({
   activeStack = "frontend",
   videoUrl,
-  cardColor = "#6559ff",
+  cardColor = "var(--color-primary-500)",
 }: DynamicBackgroundProps) {
   const currentStack =
     STACK_OPTIONS.find((s) => s.id === activeStack) || STACK_OPTIONS[0];
@@ -40,7 +40,7 @@ export function DynamicBackground({
       })}
 
       {/* Camada translúcida atmosférica para manter a arte perfeitamente legível sem perder a vivacidade */}
-      <div className="absolute inset-0 bg-[#040714]/55 backdrop-blur-[0.5px]" />
+      <div className="absolute inset-0 bg-canvas/55 backdrop-blur-[0.5px]" />
 
       {/* Tonalidade sutil da cor da stack ou card para brilho imersivo */}
       <div

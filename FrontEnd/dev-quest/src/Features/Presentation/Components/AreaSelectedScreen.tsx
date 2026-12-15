@@ -139,10 +139,10 @@ export function AreaSelectedScreen({
   };
 
   return (
-    <div className="relative min-h-screen w-full flex flex-col items-center justify-center p-6 text-white overflow-y-auto overflow-x-hidden select-none bg-[#020308]">
+    <div className="relative flex min-h-screen w-full select-none flex-col items-center justify-center overflow-x-hidden overflow-y-auto bg-canvas p-6 text-fg-primary">
       {/* Background com Vídeo em Loop Infinito (Web e Mobile) */}
       {videoUrl ? (
-        <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
+        <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
           <video
             key={videoUrl}
             autoPlay
@@ -154,7 +154,7 @@ export function AreaSelectedScreen({
           >
             <source src={videoUrl} type="video/mp4" />
           </video>
-          <div className="absolute inset-0 bg-black/65 backdrop-blur-[1px]" />
+          <div className="absolute inset-0 bg-overlay backdrop-blur-[1px]" />
           <div
             className="absolute inset-0 opacity-15 mix-blend-overlay"
             style={{ backgroundColor: card.color }}
@@ -231,7 +231,7 @@ export function AreaSelectedScreen({
               <button
                 onClick={handleBackFromLanguage}
                 disabled={isSubmitting}
-                className="fixed top-6 left-6 sm:top-8 sm:left-10 z-40 flex items-center gap-2 px-3.5 py-2 rounded-full border border-white/10 bg-white/5 backdrop-blur-md text-white/70 hover:text-white hover:bg-white/10 active:scale-95 transition-all text-xs sm:text-sm font-medium cursor-pointer shadow-lg disabled:opacity-40 select-none"
+                className="btn btn-glass fixed top-6 left-6 z-40 rounded-full px-3.5 py-2 text-label-sm shadow-md sm:top-8 sm:left-10 sm:text-label-lg"
               >
                 <Image
                   src="/images/experience/arrow-left.svg"
@@ -256,7 +256,7 @@ export function AreaSelectedScreen({
               </div>
 
               {/* Grid de Tecnologias */}
-              <div className="w-full max-w-[850px] flex items-center justify-center my-4 min-h-[220px]">
+              <div className="my-4 flex min-h-[220px] w-full max-w-[850px] items-center justify-center">
                 <TechGrid
                   key={`techgrid-${card.label}-${selectedStack || "default"}`}
                   items={currentTechItems}
@@ -270,12 +270,12 @@ export function AreaSelectedScreen({
                 <button
                   onClick={handleContinueLanguage}
                   disabled={isSubmitting}
-                  className="w-full h-[51px] rounded-[26px] bg-[#5B4FCF] hover:bg-[#6C60E0] active:scale-[0.98] transition-all flex items-center justify-center gap-3.5 text-white font-semibold text-[15px] cursor-pointer shadow-lg shadow-[#5B4FCF]/30 disabled:opacity-60 disabled:cursor-not-allowed"
+                  className="btn btn-primary h-13 w-full gap-3.5 rounded-full text-body-lg font-semibold shadow-glow-sm"
                 >
                   {isSubmitting ? (
                     <span className="flex items-center gap-2">
                       <svg
-                        className="animate-spin h-5 w-5 text-white"
+                        className="size-5 animate-spin text-on-primary"
                         xmlns="http://www.w3.org/2000/svg"
                         fill="none"
                         viewBox="0 0 24 24"

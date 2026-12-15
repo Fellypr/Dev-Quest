@@ -13,14 +13,14 @@ export default function LandingPage() {
       <section className="min-h-100 pt-5 pb-5 flex items-center justify-center flex-col">
           <div
         aria-hidden
-        className="pointer-events-none absolute inset-x-10 -bottom-90 h-80 rounded-full bg-brand-violet/50 blur-[120px]"
+        className="pointer-events-none absolute inset-x-10 -bottom-90 h-80 rounded-full bg-primary-500/40 blur-[120px]"
       />
           <Image 
             src={"/images/TelaDoDashboard.png"}
             alt=""
             width={900}
             height={100}
-            className="z-10 rounded-2xl"
+            className="z-10 rounded-xl"
            />
            <ListCard/>
 

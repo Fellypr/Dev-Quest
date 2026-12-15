@@ -16,8 +16,8 @@ export function CriarRoadmapView({ onBack, onContinue }: CriarRoadmapViewProps) 
     <section className="flex flex-col gap-5">
       <div className="flex items-center justify-between gap-4">
         <div>
-          <p className="text-xs font-medium text-[#9c33ff]">Novo roadmap</p>
-          <h1 className="text-[24px] font-bold text-[#f5f5ff]">
+          <p className="kicker">Novo roadmap</p>
+          <h1 className="text-h3 font-bold text-fg-primary">
             Criar roadmap com IA
           </h1>
         </div>
