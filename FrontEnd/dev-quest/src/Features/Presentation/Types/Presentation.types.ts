@@ -22,7 +22,7 @@ export type ExperienceLevelId =
   | "pleno"
   | "senior";
 
-export type StackOptionId = "frontend" | "backend" | "fullstack";
+export type StackOptionId = "frontend" | "backend";
 
 export interface StackOption {
   id: StackOptionId;
@@ -39,7 +39,7 @@ export const STACK_OPTIONS: StackOption[] = [
     description:
       "Foco em interfaces, experiência do usuário e tecnologias como HTML, CSS, React e JavaScript.",
     backgroundImage: "/images/Web_developer_typing_at_desk__web_.jpg",
-    color: "#6C63FF",
+    color: "var(--color-primary-500)",
   },
   {
     id: "backend",
@@ -47,15 +47,7 @@ export const STACK_OPTIONS: StackOption[] = [
     description:
       "Foco em lógica de serviços, banco de dados, APIs e tecnologias como Node.js, Python e SQL.",
     backgroundImage: "/images/backend_developer_desk.jpg",
-    color: "#00d2df",
-  },
-  {
-    id: "fullstack",
-    title: "Full-Stack",
-    description:
-      "Domínio de ambas as pontas, integrando o visual e a lógica de servidores com a lógica de dados.",
-    backgroundImage: "/images/fullstack_developer_desk.jpg",
-    color: "#8b5cf6",
+    color: "var(--color-accent-500)",
   },
 ];
 
@@ -70,16 +62,16 @@ export interface UserOnboardingPreferences {
 
 export const DEFAULT_PRACTICE_CARDS: AreaCardItem[] = [
   {
-    color: "#6559ff",
+    color: "var(--color-area-web)",
     themeColor: "248 80% 65%",
     label: "Desenvolvimento Web",
     flag: "🌐",
-    stats: "Front-End • Back-End • Full-Stack",
+    stats: "Front-End • Back-End",
     image: "/images/Web_developer_typing_at_desk__web_.jpg",
     videoUrl: "/Video/Software_developer_web.mp4",
   },
   {
-    color: "#14dbff",
+    color: "var(--color-area-mobile)",
     themeColor: "190 95% 50%",
     label: "Desenvolvimento Mobile",
     flag: "📱",

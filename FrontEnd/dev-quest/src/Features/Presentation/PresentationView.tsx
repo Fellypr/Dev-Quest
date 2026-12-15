@@ -48,10 +48,10 @@ export function PresentationPage() {
 
 
   return (
-    <div className="relative min-h-screen w-full overflow-hidden bg-[#020308] text-white">
+    <div className="relative min-h-screen w-full overflow-hidden bg-canvas text-fg-primary">
       {/* Top Navbar / Logo com transição suave */}
       <nav
-        className="w-full h-32 flex items-center justify-center z-50 absolute transition-opacity duration-500 pointer-events-none"
+        className="pointer-events-none absolute z-50 flex h-32 w-full items-center justify-center transition-opacity duration-500"
         style={{
           opacity: isZoomingIn || isSelected ? 0 : 1,
         }}
@@ -68,16 +68,10 @@ export function PresentationPage() {
       {/* Glows de fundo com transição suave */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -top-[140px] right-1/3 -translate-x-[51%] h-[420px] w-[680px] max-w-[90vw] select-none transition-opacity duration-700"
+        className="pointer-events-none absolute -top-[140px] right-1/3 h-[420px] w-[680px] max-w-[90vw] -translate-x-[51%] select-none transition-opacity duration-700"
         style={{ opacity: isZoomingIn || isSelected ? 0 : 1 }}
       >
-        <div
-          className="h-full w-full rounded-full opacity-50 blur-[105px]"
-          style={{
-            background:
-              "linear-gradient(98deg, #1d4ed8 0%, #3b82f6 18%, #60a5fa 28%, #6366f1 42%, #7c3aed 58%, #6826ac 78%, #4c1d95 100%)",
-          }}
-        />
+        <div className="bg-gradient-ambient h-full w-full rounded-full opacity-50 blur-[105px]" />
       </div>
 
       <div
@@ -85,13 +79,7 @@ export function PresentationPage() {
         className="pointer-events-none absolute -bottom-[360px] -right-[180px] h-[640px] w-[680px] max-w-[85vw] select-none transition-opacity duration-700"
         style={{ opacity: isZoomingIn || isSelected ? 0 : 1 }}
       >
-        <div
-          className="h-full w-full rounded-full opacity-85 blur-[120px]"
-          style={{
-            background:
-              "linear-gradient(135deg, #1e40af 0%, #2563eb 20%, #38bdf8 32%, #4f46e5 48%, #7c3aed 68%, #6825a9 85%, #4c1d95 100%)",
-          }}
-        />
+        <div className="bg-gradient-ambient h-full w-full rounded-full opacity-85 blur-[120px]" />
       </div>
 
       <AnimatedPhrase
@@ -117,7 +105,7 @@ export function PresentationPage() {
       {!isSelected && zoomBox && (
         <div
           ref={zoomOverlayRef}
-          className="fixed pointer-events-none z-[9999] shadow-2xl overflow-hidden"
+          className="pointer-events-none fixed z-[9999] overflow-hidden shadow-lg"
           style={{
             backgroundColor: zoomBox.color,
           }}
@@ -129,7 +117,7 @@ export function PresentationPage() {
               className="absolute inset-0 h-full w-full object-cover"
             />
           )}
-          <div className="absolute inset-0 bg-black/40" />
+          <div className="absolute inset-0 bg-overlay/60" />
         </div>
       )}
     </div>

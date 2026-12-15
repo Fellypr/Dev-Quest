@@ -28,7 +28,7 @@ const DestinationCard = React.forwardRef<HTMLDivElement, DestinationCardProps>(
   ) => {
     const cardContent = (
       <div
-        className="relative block w-full h-full rounded-2xl overflow-hidden shadow-lg 
+        className="relative block h-full w-full overflow-hidden rounded-xl shadow-md 
                    transition-all duration-500 ease-in-out 
                    group-hover:scale-105 group-hover:shadow-[0_0_60px_-15px_hsl(var(--theme-color)/0.6)]"
         aria-label={`Explorar trilha ${location}`}
@@ -52,21 +52,20 @@ const DestinationCard = React.forwardRef<HTMLDivElement, DestinationCardProps>(
         />
 
         {/* Conteúdo do Card */}
-        <div className="relative flex flex-col justify-end h-full p-6 text-white select-none">
-          <h3 className="text-2xl sm:text-3xl font-bold tracking-tight">
-            {location} <span className="text-2xl ml-1">{flag}</span>
+        <div className="relative flex h-full select-none flex-col justify-end p-6 text-on-primary">
+          <h3 className="text-h3 font-bold tracking-tight sm:text-h2">
+            {location} <span className="ml-1 text-h3">{flag}</span>
           </h3>
-          <p className="text-sm text-white/80 mt-1 font-medium">{stats}</p>
+          <p className="mt-1 text-body-md font-medium text-on-primary/80">{stats}</p>
 
           {/* Botão de Ação */}
           <div
-            className="mt-6 sm:mt-8 flex items-center justify-between bg-[hsl(var(--theme-color)/0.25)] backdrop-blur-md border border-[hsl(var(--theme-color)/0.35)] 
-                       rounded-lg px-4 py-3 
-                       transition-all duration-300 
-                       group-hover:bg-[hsl(var(--theme-color)/0.45)] group-hover:border-[hsl(var(--theme-color)/0.6)]"
+            className="mt-6 flex items-center justify-between rounded-md border border-[hsl(var(--theme-color)/0.35)] bg-[hsl(var(--theme-color)/0.25)] px-4 py-3 backdrop-blur-md 
+                       transition-all duration-300 sm:mt-8 
+                       group-hover:border-[hsl(var(--theme-color)/0.6)] group-hover:bg-[hsl(var(--theme-color)/0.45)]"
           >
-            <span className="text-sm font-semibold tracking-wide">Começar Agora</span>
-            <ArrowRight className="h-4 w-4 transform transition-transform duration-300 group-hover:translate-x-1" />
+            <span className="text-label-lg tracking-wide">Começar Agora</span>
+            <ArrowRight className="size-4 transform transition-transform duration-300 group-hover:translate-x-1" />
           </div>
         </div>
       </div>

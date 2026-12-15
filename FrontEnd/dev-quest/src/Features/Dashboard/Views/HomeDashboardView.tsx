@@ -13,8 +13,6 @@ type HomeDashboardViewProps = {
 export function HomeDashboardView({ onCreateRoadmap }: HomeDashboardViewProps) {
   const searchParams = useSearchParams();
   const { preferences } = useUserPreferences();
-
-  // Prioriza o searchParams da URL ou as preferências persistidas
   const activeArea = searchParams.get("area") || preferences?.area?.label;
   const activeLevel = searchParams.get("level") || preferences?.level;
   const activeLanguage = searchParams.get("lang") || preferences?.language;
@@ -31,11 +29,11 @@ export function HomeDashboardView({ onCreateRoadmap }: HomeDashboardViewProps) {
       />
 
       <div className="flex items-center justify-between">
-        <h2 className="text-[15px] font-semibold text-[#F0F2FF] md:text-[23px]">
+        <h2 className="text-body-lg font-semibold text-fg-primary md:text-h3">
           Seus Roadmaps
         </h2>
         {hasCustomTrajectory && (
-          <span className="text-xs text-[#a3adc7]">
+          <span className="text-label-sm font-normal text-fg-secondary">
             Trilha ativa baseada nas suas escolhas
           </span>
         )}

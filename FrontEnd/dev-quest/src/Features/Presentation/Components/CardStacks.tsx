@@ -63,21 +63,21 @@ export function CardStacks({
   };
 
   return (
-    <div className="w-full flex flex-col items-center justify-center px-4 py-8 select-none">
-      {/* Título e Subtítulo - Exatos do Figma */}
-      <div className="max-w-[750px] w-full text-center flex flex-col items-center mb-8">
-        <h2 className="text-3xl sm:text-[40px] leading-tight sm:leading-[44px] font-bold text-white tracking-tight">
+    <div className="flex w-full select-none flex-col items-center justify-center px-4 py-8">
+      {/* Título e Subtítulo */}
+      <div className="mb-8 flex w-full max-w-[750px] flex-col items-center text-center">
+        <h2 className="text-h2 text-fg-primary sm:text-h1">
           Qual é o seu nível atual de <br className="hidden sm:inline" />
           experiência?
         </h2>
-        <p className="mt-3.5 max-w-[580px] text-sm sm:text-base leading-5 font-medium text-[#A9A9A9]">
+        <p className="mt-3.5 max-w-[580px] text-body-md font-medium text-fg-secondary sm:text-body-lg">
           Escolha a opção que melhor representa sua experiência <br className="hidden sm:inline" />
           e vamos personalizar sua jornada de aprendizado.
         </p>
       </div>
 
-      {/* Grid de 4 Cards de Experiência - Layout e Dimensões 882px x 288px do Figma */}
-      <div className="w-full max-w-[882px] grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-[18px]">
+      {/* Grid de 4 Cards de Experiência */}
+      <div className="grid w-full max-w-[882px] grid-cols-1 gap-x-4 gap-y-4 md:grid-cols-2">
         {EXPERIENCE_LEVELS.map((level) => {
           const isSelected = selectedId === level.id;
 
@@ -85,40 +85,37 @@ export function CardStacks({
             <div
               key={level.id}
               onClick={() => handleSelect(level.id)}
-              className={`relative h-[137px] rounded-[12px] p-4 flex items-center cursor-pointer transition-all duration-200 overflow-hidden ${
+              className={`relative flex h-34 cursor-pointer items-center overflow-hidden rounded-lg bg-surface-elevated/75 p-4 backdrop-blur-md transition-all duration-200 ${
                 isSelected
-                  ? "border-2 border-[#6C63FF] shadow-[0_0_24px_rgba(108,99,255,0.25)]"
-                  : "border border-[#515151] hover:border-[#727272]"
+                  ? "border-2 border-selected shadow-glow-sm"
+                  : "border border-border-glass hover:border-border-glass-strong"
               }`}
-              style={{
-                backgroundColor: "rgba(61, 61, 61, 0.53)",
-              }}
             >
               {/* Imagem Circular 82x82px */}
-              <div className="relative w-[82px] h-[82px] rounded-full overflow-hidden shrink-0 ml-1">
+              <div className="relative ml-1 size-20 shrink-0 overflow-hidden rounded-full">
                 <Image
                   src={level.image}
                   alt={level.title}
                   width={82}
                   height={82}
-                  className="object-cover w-full h-full"
+                  className="size-full object-cover"
                 />
               </div>
 
               {/* Informações: Título e Descrição */}
-              <div className="flex flex-col ml-5 pr-8 max-w-[252px]">
-                <h3 className="text-base font-bold text-white leading-tight">
+              <div className="ml-5 flex max-w-[252px] flex-col pr-8">
+                <h3 className="text-body-lg font-bold leading-tight text-fg-primary">
                   {level.title}
                 </h3>
-                <p className="mt-2 text-[13px] leading-[19.5px] font-normal text-[#ADADAD]">
+                <p className="mt-2 text-body-sm text-fg-secondary">
                   {level.description}
                 </p>
               </div>
 
               {/* Indicador de Seleção / Check */}
-              <div className="absolute top-[23px] right-[22px] flex items-center justify-center">
+              <div className="absolute top-6 right-5 flex items-center justify-center">
                 {isSelected ? (
-                  <div className="w-6 h-6 rounded-full bg-[#5B4FCF] flex items-center justify-center shadow-md">
+                  <div className="flex size-6 items-center justify-center rounded-full bg-primary-600 shadow-sm">
                     <Image
                       src="/images/experience/check.svg"
                       alt="Selecionado"
@@ -127,7 +124,7 @@ export function CardStacks({
                     />
                   </div>
                 ) : (
-                  <div className="w-[22px] h-[22px] rounded-full border-2 border-[#515151]" />
+                  <div className="size-5.5 rounded-full border-2 border-border-glass-strong" />
                 )}
               </div>
             </div>
@@ -135,12 +132,12 @@ export function CardStacks({
         })}
       </div>
 
-      {/* Ações Inferiores: Continuar e Voltar - 370px de largura */}
-      <div className="mt-9 flex flex-col items-center w-full max-w-[370px]">
+      {/* Ações Inferiores: Continuar e Voltar */}
+      <div className="mt-9 flex w-full max-w-[370px] flex-col items-center">
         {/* Botão Continuar */}
         <button
           onClick={handleContinue}
-          className="w-full h-[51px] rounded-[26px] bg-[#5B4FCF] hover:bg-[#6C60E0] active:scale-[0.98] transition-all flex items-center justify-center gap-3.5 text-white font-semibold text-[15px] cursor-pointer shadow-lg shadow-[#5B4FCF]/30"
+          className="btn btn-primary h-13 w-full gap-3.5 rounded-full text-body-lg font-semibold shadow-glow-sm"
         >
           <span>Continuar</span>
           <Image
@@ -155,7 +152,7 @@ export function CardStacks({
         {onBack && (
           <button
             onClick={onBack}
-            className="mt-4 flex items-center justify-center gap-1.5 text-[#d1d1d1c8] hover:text-white transition-colors text-[13px] font-medium cursor-pointer py-1 px-3"
+            className="mt-4 flex cursor-pointer items-center justify-center gap-1.5 px-3 py-1 text-body-sm font-medium text-fg-secondary transition-colors hover:text-fg-primary"
           >
             <Image
               src="/images/experience/arrow-left.svg"

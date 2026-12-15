@@ -52,12 +52,12 @@ const wideFeatures = [
         <>
         <section className="mx-auto max-w-6xl px-6 py-20 text-center">
 
-          <p className="text-sm text-muted-foreground">
+          <p className="text-body-md text-fg-muted">
             Usado por mais de 10.000 times no mundo
           </p>
         
         
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-x-12 gap-y-6 text-xl font-semibold text-muted-foreground/60">
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-x-12 gap-y-6 text-h4 text-fg-muted/60">
             {logos.map((l, i) => (
               <span key={i}>{l}</span>
             ))}
@@ -68,19 +68,19 @@ const wideFeatures = [
       <section className="mx-auto max-w-6xl px-6 pb-24">
         <div className="text-center">
           
-            <span className="inline-flex items-center gap-3 text-sm font-medium text-brand-blue">
-              <span className="h-px w-8 bg-brand-violet" />
+            <span className="inline-flex items-center gap-3 text-label-lg text-primary-400">
+              <span className="h-px w-8 bg-primary-500" />
               Recursos
-              <span className="h-px w-8 bg-brand-violet" />
+              <span className="h-px w-8 bg-primary-500" />
             </span>
           
           
-            <h2 className="mx-auto mt-4 max-w-2xl text-4xl font-bold leading-tight md:text-5xl overflow-hidden">
+            <h2 className="mx-auto mt-4 max-w-2xl overflow-hidden text-h1 text-fg-primary">
               Acelere sua operação com processos low-code
             </h2>
           
           
-            <p className="mx-auto mt-4 max-w-xl text-sm text-muted-foreground">
+            <p className="mx-auto mt-4 max-w-xl text-body-md text-fg-secondary">
               Todas as ferramentas necessárias para otimizar operações, aumentar a
               produtividade e crescer com confiança.
             </p>
@@ -90,14 +90,14 @@ const wideFeatures = [
         <div className="mt-12 grid gap-5 md:grid-cols-3">
           {features.map(({ title, description, icon: Icon }) => (
 
-              <article key={title} className="group h-full rounded-2xl border border-brand-violet/25 bg-gradient-to-b from-brand-violet/15 to-transparent p-6 transition-colors hover:border-brand-violet/60">
+              <article key={title} className="group h-full rounded-xl border border-primary-500/25 bg-gradient-to-b from-primary-500/15 to-transparent p-6 transition-colors hover:border-primary-500/60">
                 <div className="flex h-36 items-center justify-center">
-                  <span className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-brand-violet to-brand-blue shadow-glow">
-                    <Icon className="h-7 w-7 text-primary-foreground" aria-hidden />
+                  <span className="flex size-16 items-center justify-center rounded-full bg-gradient-brand shadow-glow">
+                    <Icon className="size-7 text-on-primary" aria-hidden />
                   </span>
                 </div>
-                <h3 className="mt-4 text-lg font-semibold">{title}</h3>
-                <p className="mt-2 text-sm text-muted-foreground">{description}</p>
+                <h3 className="mt-4 text-h4 text-fg-primary">{title}</h3>
+                <p className="mt-2 text-body-md text-fg-secondary">{description}</p>
               </article>
 
           ))}
@@ -106,7 +106,7 @@ const wideFeatures = [
         <div className="mt-5 grid gap-5 md:grid-cols-2">
           {wideFeatures.map(({ title, description, icon: Icon }) => (
 
-              <article key={title} className="h-full rounded-2xl border border-brand-violet/25 bg-gradient-to-b from-brand-violet/15 to-transparent p-6 transition-colors hover:border-brand-violet/60">
+              <article key={title} className="h-full rounded-xl border border-primary-500/25 bg-gradient-to-b from-primary-500/15 to-transparent p-6 transition-colors hover:border-primary-500/60">
                 <div className="relative flex h-44 items-center justify-center gap-2">
                   {Icon === Mic ? (
                     <>
@@ -114,11 +114,11 @@ const wideFeatures = [
                         <span
                           key={i}
                           style={{ height: `${20 + Math.abs(9 - i) * -6 + 60}px` }}
-                          className="w-1 rounded-full bg-brand-violet/50"
+                          className="w-1 rounded-full bg-primary-500/50"
                         />
                       ))}
-                      <span className="absolute flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-brand-violet to-brand-blue shadow-glow">
-                        <Mic className="h-6 w-6 text-primary-foreground" aria-hidden />
+                      <span className="absolute flex size-14 items-center justify-center rounded-full bg-gradient-brand shadow-glow">
+                        <Mic className="size-6 text-on-primary" aria-hidden />
                       </span>
                     </>
                   ) : (
@@ -128,15 +128,15 @@ const wideFeatures = [
                         style={{ height: `${h}%` }}
                         className={
                           i === 4
-                            ? "w-6 rounded-md bg-gradient-to-t from-brand-blue to-brand-fuchsia"
-                            : "w-6 rounded-md bg-brand-violet/25"
+                            ? "w-6 rounded-sm bg-gradient-brand"
+                            : "w-6 rounded-sm bg-primary-500/25"
                         }
                       />
                     ))
                   )}
                 </div>
-                <h3 className="mt-4 text-lg font-semibold">{title}</h3>
-                <p className="mt-2 text-sm text-muted-foreground">{description}</p>
+                <h3 className="mt-4 text-h4 text-fg-primary">{title}</h3>
+                <p className="mt-2 text-body-md text-fg-secondary">{description}</p>
               </article>
             
           ))}
@@ -146,9 +146,9 @@ const wideFeatures = [
           <div className="mt-12 flex justify-center pt-2">
             <a
               href="#"
-              className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-brand-violet to-brand-blue px-7 py-3.5 text-sm font-semibold text-[#f2f2f2] shadow-glow transition-all duration-300 hover:-translate-y-0.5 hover:scale-105"
+              className="btn btn-brand rounded-full px-7 py-3.5"
             >
-              Explorar recursos <ArrowRight className="h-4 w-4" aria-hidden />
+              Explorar recursos <ArrowRight className="size-4" aria-hidden />
             </a>
           </div>
         

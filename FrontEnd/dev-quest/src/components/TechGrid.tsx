@@ -254,23 +254,23 @@ export function TechGrid({
               }
             }}
             className={cn(
-              "w-[100px] flex flex-col items-center justify-center gap-[5px]",
-              "rounded-[20px] bg-white/[0.08] border border-white/10",
-              "shadow-[0_8px_16px_-6px_rgba(0,0,0,0.2)]",
-              "transition-all duration-200 backdrop-blur-sm",
-              item.paddingClass || "py-4 px-[2px]",
-              onSelect && "cursor-pointer hover:scale-105 hover:bg-white/[0.14] hover:border-white/25 active:scale-95",
-              active && "border-brand-violet bg-white/[0.18] ring-2 ring-brand-violet/50 shadow-lg",
+              "w-[100px] flex flex-col items-center justify-center gap-1.5",
+              "rounded-xl bg-surface-glass border border-border-glass",
+              "shadow-sm",
+              "transition-all duration-200 backdrop-blur-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
+              item.paddingClass || "py-4 px-0.5",
+              onSelect && "cursor-pointer hover:scale-105 hover:bg-surface-glass-hover hover:border-border-glass-strong active:scale-95",
+              active && "border-selected bg-surface-glass-hover ring-2 ring-selected/50 shadow-glow-sm",
               cardClassName
             )}
           >
             <div className="w-[50px] h-[40px] flex items-center justify-center">
               <Icon
                 className="w-full h-full object-contain transition-colors"
-                style={{ color: active ? item.color || "#ffffff" : "#ffffff" }}
+                style={{ color: active ? item.color || "var(--color-fg-primary)" : "var(--color-fg-primary)" }}
               />
             </div>
-            <span className="text-[13px] font-bold leading-[17px] text-white text-center select-none px-1">
+            <span className="text-body-sm font-bold text-fg-primary text-center select-none px-1">
               {item.name}
             </span>
           </div>
