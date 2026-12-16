@@ -17,9 +17,10 @@ export function BackButton({
     <button
       type="button"
       onClick={onClick}
-      className={`flex h-10 items-center justify-center rounded-lg border border-[#263057] px-4 text-xs font-semibold text-[#aeb8d6] transition-colors hover:border-[#6559ff] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6559ff] cursor-pointer ${className}`}
+      className={`flex w-full sm:w-auto items-center justify-center gap-2 rounded-[12px] border border-[#263057] px-5 py-3 text-label-lg font-semibold text-[#aeb8d6] transition-colors hover:border-[#6559ff] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6559ff] cursor-pointer ${className}`}
     >
-      {label}
+      <span aria-hidden="true">←</span>
+      <span>{label}</span>
     </button>
   );
 }

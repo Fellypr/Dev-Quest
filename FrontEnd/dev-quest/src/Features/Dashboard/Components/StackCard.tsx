@@ -51,7 +51,7 @@ export function StackCard({
           onClick?.();
         }
       }}
-      className={`group relative flex w-full max-w-92 min-h-81 flex-col justify-between gap-3.5 rounded-2xl p-5.5 transition-all duration-200 select-none cursor-pointer overflow-hidden ${
+      className={`group relative flex w-full max-w-[432px] min-h-[330px] flex-col items-start gap-3.5 rounded-[16px] p-6 transition-all duration-200 select-none cursor-pointer overflow-hidden ${
         isActive
           ? `${styles.activeBorder} ${styles.activeBg} ${styles.activeShadow}`
           : "border border-[#1e2756] bg-[#090e24] hover:border-[#2a3875]"
@@ -59,21 +59,21 @@ export function StackCard({
     >
       {/* Top Row: Icon Box & Radio Indicator */}
       <div className="flex w-full items-center justify-between">
-        <div className="flex size-10 shrink-0 items-center justify-center rounded-[10px] border border-[#1e2756] bg-[#090e24] p-2.25">
-          <span className={`text-lg leading-none ${styles.iconColor}`}>
+        <div className="flex size-10 shrink-0 items-center justify-center rounded-md border border-[#1e2756] bg-[#090e24] p-2.5">
+          <span className={`text-h4 leading-none ${styles.iconColor}`}>
             {card.icon}
           </span>
         </div>
 
         <div
-          className={`flex size-5.5 shrink-0 items-center justify-center rounded-full transition-colors ${
+          className={`flex size-6 shrink-0 items-center justify-center rounded-full transition-colors ${
             isActive
               ? styles.radioActive
               : "border border-[#1e2756] bg-[#090e24]"
           }`}
         >
           {isActive && (
-            <span className="text-[12px] font-bold leading-none">✓</span>
+            <span className="text-[13px] font-bold leading-none">✓</span>
           )}
         </div>
       </div>
@@ -81,18 +81,18 @@ export function StackCard({
       {/* Body Info */}
       <div className="flex w-full flex-col gap-1.5 items-start">
         <div className="flex items-center gap-2 flex-wrap">
-          <h3 className="text-lg font-bold text-[#f8fafc] whitespace-nowrap">
+          <h3 className="text-h4 font-bold text-[#f8fafc] whitespace-nowrap">
             {card.title}
           </h3>
 
           <span
-            className={`rounded px-1.5 py-0.5 text-[9.5px] font-bold tracking-wider uppercase border ${styles.badge}`}
+            className={`rounded-xs px-1.5 py-0.5 text-[10px] font-bold tracking-wider uppercase border ${styles.badge}`}
           >
             {card.badgeText}
           </span>
         </div>
 
-        <p className="max-w-78 text-[11.5px] leading-relaxed text-[#a3adc7]">
+        <p className="max-w-96 text-[12px] leading-relaxed text-[#a3adc7]">
           {card.description}
         </p>
       </div>
@@ -102,7 +102,7 @@ export function StackCard({
 
       {/* Pilares Block */}
       <div className="flex w-full flex-col gap-2 items-start">
-        <p className="text-[9.5px] font-semibold tracking-wider text-[#808cad] uppercase">
+        <p className="text-[10px] font-semibold tracking-wider text-[#808cad] uppercase">
           PILARES DO ROADMAP:
         </p>
 
@@ -110,7 +110,7 @@ export function StackCard({
           {card.pillars.map((tag) => (
             <span
               key={tag}
-              className="rounded-md border border-[#1e2756] bg-[#090e24] px-2 py-1 text-[10.5px] font-medium text-[#f8fafc] whitespace-nowrap"
+              className="rounded-sm border border-[#1e2756] bg-[#090e24] px-2 py-1 text-[11px] font-medium text-[#f8fafc] whitespace-nowrap"
             >
               {tag}
             </span>

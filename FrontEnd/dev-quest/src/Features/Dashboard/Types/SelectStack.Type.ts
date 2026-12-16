@@ -13,7 +13,7 @@ export interface StackCardData {
 }
 
 export interface SelectStackViewProps {
-  onBack: () => void;
+  onBack?: () => void;
   onContinue?: (selectedStack: StackOptionId) => void;
   initialStack?: StackOptionId;
 }

@@ -1,4 +1,4 @@
 export type CriarRoadmapViewProps = {
-  onBack: () => void;
+  onBack?: () => void;
   onContinue?: () => void;
 };

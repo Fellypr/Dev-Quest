@@ -41,7 +41,7 @@ export function SpecialtyCard({
           onClick?.();
         }
       }}
-      className={`group relative flex w-full max-w-108 flex-col justify-between gap-3.5 rounded-2xl p-6 transition-all duration-200 select-none cursor-pointer overflow-hidden ${
+      className={`group relative flex w-full max-w-[432px] min-h-[330px] flex-col items-start gap-3.5 rounded-[16px] p-6 transition-all duration-200 select-none cursor-pointer overflow-hidden ${
         isActive
           ? isCyan
             ? "border-2 border-[#14dbff] bg-[#10173d] shadow-[0px_0px_24px_-4px_rgba(20,219,255,0.22)]"
@@ -51,9 +51,9 @@ export function SpecialtyCard({
     >
       {/* Top Row: Icon Box & Radio Button */}
       <div className="flex w-full items-center justify-between">
-        <div className="flex size-10 shrink-0 items-center justify-center rounded-[10px] border border-[#1e2756] bg-[#090e24] p-2.5">
+        <div className="flex size-10 shrink-0 items-center justify-center rounded-md border border-[#1e2756] bg-[#090e24] p-2.5">
           <span
-            className={`text-lg leading-none ${
+            className={`text-h4 leading-none ${
               badgeVariant === "cyan" ? "text-[#14dbff]" : "text-[#9c3dff]"
             }`}
           >
@@ -79,12 +79,12 @@ export function SpecialtyCard({
       {/* Body Info */}
       <div className="flex w-full flex-col gap-1.5 items-start">
         <div className="flex items-center gap-2 flex-wrap">
-          <h3 className="text-lg font-bold text-[#f8fafc] whitespace-nowrap">
+          <h3 className="text-h4 font-bold text-[#f8fafc] whitespace-nowrap">
             {title}
           </h3>
 
           <span
-            className={`rounded px-1.5 py-0.5 text-[10px] font-bold tracking-wider uppercase border ${
+            className={`rounded-xs px-1.5 py-0.5 text-[10px] font-bold tracking-wider uppercase border ${
               badgeVariant === "cyan"
                 ? "border-[rgba(20,219,255,0.4)] bg-[rgba(20,219,255,0.15)] text-[#14dbff]"
                 : "border-[rgba(156,61,255,0.4)] bg-[rgba(156,61,255,0.15)] text-[#9c3dff]"
@@ -94,7 +94,7 @@ export function SpecialtyCard({
           </span>
         </div>
 
-        <p className="max-w-96 text-xs leading-relaxed text-[#a3adc7]">
+        <p className="max-w-96 text-[12px] leading-relaxed text-[#a3adc7]">
           {description}
         </p>
       </div>
@@ -112,7 +112,7 @@ export function SpecialtyCard({
           {pillars.map((tag) => (
             <span
               key={tag}
-              className="rounded-md border border-[#1e2756] bg-[#090e24] px-2 py-1 text-[11px] font-medium text-[#f8fafc] whitespace-nowrap"
+              className="rounded-sm border border-[#1e2756] bg-[#090e24] px-2 py-1 text-[11px] font-medium text-[#f8fafc] whitespace-nowrap"
             >
               {tag}
             </span>

@@ -15,9 +15,9 @@ export function DashboardMain() {
   const [selectedStack, setSelectedStack] = useState<StackOptionId>("frontend");
 
   return (
-    <main className="flex">
+    <main className="flex h-screen overflow-hidden">
       <SideBar />
-      <section className="w-full pl-5 pr-5">
+      <section className="flex h-screen min-w-0 flex-1 flex-col overflow-y-auto px-5">
         <HeaderDashboard />
 
         {activeView === "home" && (
