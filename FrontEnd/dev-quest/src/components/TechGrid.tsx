@@ -246,6 +246,7 @@ export function TechGrid({
             key={item.id}
             role={onSelect ? "button" : undefined}
             tabIndex={onSelect ? 0 : undefined}
+            aria-pressed={onSelect ? active : undefined}
             onClick={() => onSelect?.(item)}
             onKeyDown={(e) => {
               if (onSelect && (e.key === "Enter" || e.key === " ")) {

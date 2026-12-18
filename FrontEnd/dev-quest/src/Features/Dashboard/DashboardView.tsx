@@ -6,13 +6,31 @@ import { HomeDashboardView } from "./Views/HomeDashboardView";
 import { CriarRoadmapView } from "./Views/CreateRoadmapView";
 import { SelectStackRoadmapView } from "./Views/SelectStackRoadmapView";
 import { SelectTechRoadmapView } from "./Views/SelectTechRoadmapView";
+import { SelectLevelRoadmapView } from "./Views/SelectLevelRoadmapView";
+import { TrackOptionId } from "./Types/CreateRoadmap.Type";
 import { StackOptionId } from "./Types/SelectStack.Type";
+import { TechItem } from "@/components/TechGrid";
+import {
+  DEFAULT_PRACTICE_CARDS,
+  ExperienceLevelId,
+  useUserPreferences,
+} from "@/Features/Presentation";
 
-type DashboardView = "home" | "criar-roadmap" | "escolher-stack" | "escolher-linguagem";
+type DashboardView =
+  | "home"
+  | "criar-roadmap"
+  | "escolher-stack"
+  | "escolher-linguagem"
+  | "calibrar-nivel";
 
 export function DashboardMain() {
   const [activeView, setActiveView] = useState<DashboardView>("home");
+  const [selectedTrack, setSelectedTrack] = useState<TrackOptionId>("web");
   const [selectedStack, setSelectedStack] = useState<StackOptionId>("frontend");
+  const [selectedTech, setSelectedTech] = useState<TechItem | null>(null);
+  const [selectedLevel, setSelectedLevel] =
+    useState<ExperienceLevelId>("estagiario");
+  const { setPreferences } = useUserPreferences();
 
   return (
     <main className="flex h-screen overflow-hidden">
@@ -30,8 +48,14 @@ export function DashboardMain() {
 
         {activeView === "criar-roadmap" && (
           <CriarRoadmapView
+            initialTrack={selectedTrack}
             onBack={() => setActiveView("home")}
-            onContinue={() => setActiveView("escolher-stack")}
+            onContinue={(track) => {
+              setSelectedTrack(track);
+              setActiveView(
+                track === "mobile" ? "escolher-linguagem" : "escolher-stack"
+              );
+            }}
           />
         )}
 
@@ -49,9 +73,44 @@ export function DashboardMain() {
         {activeView === "escolher-linguagem" && (
           <SelectTechRoadmapView
             selectedStack={selectedStack}
-            onBack={() => setActiveView("escolher-stack")}
+            selectedTrack={selectedTrack}
+            initialTechId={selectedTech?.id}
+            onBack={() =>
+              setActiveView(
+                selectedTrack === "mobile" ? "criar-roadmap" : "escolher-stack"
+              )
+            }
             onContinue={(tech) => {
-              console.log("Selected tech:", tech);
+              setSelectedTech(tech);
+              setActiveView("calibrar-nivel");
+            }}
+          />
+        )}
+
+        {activeView === "calibrar-nivel" && (
+          <SelectLevelRoadmapView
+            initialLevel={selectedLevel}
+            selectedTechnology={selectedTech?.name}
+            onBack={() => setActiveView("escolher-linguagem")}
+            onContinue={(level) => {
+              setSelectedLevel(level);
+              const areaCard =
+                DEFAULT_PRACTICE_CARDS.find((card) =>
+                  selectedTrack === "mobile"
+                    ? card.label.toLowerCase().includes("mobile")
+                    : card.label.toLowerCase().includes("web")
+                ) || DEFAULT_PRACTICE_CARDS[0];
+
+              setPreferences({
+                area: areaCard,
+                level,
+                stack: selectedTrack === "web" ? selectedStack : undefined,
+                language:
+                  selectedTech?.name ||
+                  (selectedTrack === "mobile" ? "Flutter" : "React"),
+                completedAt: new Date().toISOString(),
+              });
+              setActiveView("home");
             }}
           />
         )}

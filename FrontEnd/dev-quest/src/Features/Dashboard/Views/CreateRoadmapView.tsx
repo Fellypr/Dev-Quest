@@ -1,15 +1,29 @@
 "use client";
 
 import { useState } from "react";
-import { CriarRoadmapViewProps } from "../Types/CreateRoadmap.Type";
+import {
+  CriarRoadmapViewProps,
+  TrackOptionId,
+} from "../Types/CreateRoadmap.Type";
 import {
   CardDesenvolvimentoWeb,
   CardDesenvolvimentoMobile,
 } from "../Components/SpecialtyCard";
+import { BackButton } from "../Components/BackButton";
 import { ContinueButton } from "../Components/ContinueButton";
 
-export function CriarRoadmapView({ onContinue }: CriarRoadmapViewProps) {
-  const [selectedTrack, setSelectedTrack] = useState<"web" | "mobile">("web");
+export function CriarRoadmapView({
+  initialTrack = "web",
+  onBack,
+  onContinue,
+}: CriarRoadmapViewProps) {
+  const [selectedTrack, setSelectedTrack] =
+    useState<TrackOptionId>(initialTrack);
+
+  const continueLabel =
+    selectedTrack === "mobile"
+      ? "Continuar para escolha de tecnologia"
+      : "Continuar para escolha de stack";
 
   return (
     <section className="flex w-full flex-1 flex-col items-center justify-center overflow-y-auto px-4 pb-6 pt-4 sm:px-8">
@@ -45,10 +59,13 @@ export function CriarRoadmapView({ onContinue }: CriarRoadmapViewProps) {
             </p>
           </div>
 
-          <ContinueButton
-            onClick={onContinue}
-            label="Continuar para calibração de nível"
-          />
+          <div className="flex w-full sm:w-auto flex-col-reverse sm:flex-row items-center gap-3">
+            {onBack && <BackButton onClick={onBack} />}
+            <ContinueButton
+              onClick={() => onContinue?.(selectedTrack)}
+              label={continueLabel}
+            />
+          </div>
         </div>
       </div>
     </section>

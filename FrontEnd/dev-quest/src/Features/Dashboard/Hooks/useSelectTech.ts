@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo, useCallback } from "react";
+import { TrackOptionId } from "../Types/CreateRoadmap.Type";
 import { StackOptionId } from "../Types/SelectStack.Type";
 import {
   TechItem,
@@ -11,7 +12,7 @@ import {
 
 export function useSelectTech(
   selectedStack: StackOptionId = "frontend",
-  selectedTrack: "web" | "mobile" = "web",
+  selectedTrack: TrackOptionId = "web",
   onContinueCallback?: (tech: TechItem) => void,
   initialTechId?: string
 ) {
@@ -29,12 +30,19 @@ export function useSelectTech(
   }, [selectedStack, selectedTrack]);
 
   const [selectedTechId, setSelectedTechId] = useState<string | undefined>(
-    initialTechId || techList[0]?.id
+    () => {
+      if (initialTechId && techList.some((item) => item.id === initialTechId)) {
+        return initialTechId;
+      }
+      return techList[0]?.id;
+    }
   );
 
   const selectedTech = useMemo(() => {
     return techList.find((item) => item.id === selectedTechId) || techList[0];
   }, [techList, selectedTechId]);
+
+  const resolvedSelectedTechId = selectedTech?.id;
 
   const selectTech = useCallback((item: TechItem) => {
     setSelectedTechId(item.id);
@@ -60,7 +68,7 @@ export function useSelectTech(
 
   return {
     techList,
-    selectedTechId,
+    selectedTechId: resolvedSelectedTechId,
     selectedTech,
     selectTech,
     handleContinue,
