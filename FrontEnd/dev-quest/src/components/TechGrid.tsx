@@ -1,5 +1,9 @@
+"use client";
+
 import React from "react";
+import { motion, useReducedMotion } from "framer-motion";
 import { cn } from "@/lib/utils";
+import { createTechGridItemVariants } from "@/Features/Dashboard/Constants/motionPresets";
 import {
   SiSpringboot,
   SiDotnet,
@@ -222,6 +226,8 @@ export function TechGrid({
   className,
   cardClassName,
 }: TechGridProps) {
+  const shouldReduceMotion = Boolean(useReducedMotion());
+
   const isSelected = (item: TechItem) => {
     if (!selectedId) return false;
     if (Array.isArray(selectedId)) {
@@ -237,13 +243,16 @@ export function TechGrid({
         className
       )}
     >
-      {items.map((item) => {
+      {items.map((item, index) => {
         const Icon = item.icon;
         const active = isSelected(item);
 
         return (
-          <div
+          <motion.div
             key={item.id}
+            variants={createTechGridItemVariants(index, shouldReduceMotion)}
+            initial="hidden"
+            animate="shown"
             role={onSelect ? "button" : undefined}
             tabIndex={onSelect ? 0 : undefined}
             aria-pressed={onSelect ? active : undefined}
@@ -258,23 +267,24 @@ export function TechGrid({
               "w-[100px] flex flex-col items-center justify-center gap-1.5",
               "rounded-xl bg-surface-glass border border-border-glass",
               "shadow-sm",
-              "transition-all duration-200 backdrop-blur-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
+              "transition-[transform,border-color,background-color,box-shadow] duration-150 ease-out backdrop-blur-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus motion-reduce:transform-none",
               item.paddingClass || "py-4 px-0.5",
-              onSelect && "cursor-pointer hover:scale-105 hover:bg-surface-glass-hover hover:border-border-glass-strong active:scale-95",
+              onSelect &&
+                "cursor-pointer [@media(hover:hover)_and_(pointer:fine)]:hover:scale-[1.03] [@media(hover:hover)_and_(pointer:fine)]:hover:-translate-y-0.5 hover:bg-surface-glass-hover hover:border-border-glass-strong active:scale-[0.97] motion-reduce:active:scale-100",
               active && "border-selected bg-surface-glass-hover ring-2 ring-selected/50 shadow-glow-sm",
               cardClassName
             )}
           >
             <div className="w-[50px] h-[40px] flex items-center justify-center">
               <Icon
-                className="w-full h-full object-contain transition-colors"
+                className="w-full h-full object-contain transition-colors duration-150"
                 style={{ color: active ? item.color || "var(--color-fg-primary)" : "var(--color-fg-primary)" }}
               />
             </div>
             <span className="text-body-sm font-bold text-fg-primary text-center select-none px-1">
               {item.name}
             </span>
-          </div>
+          </motion.div>
         );
       })}
     </div>

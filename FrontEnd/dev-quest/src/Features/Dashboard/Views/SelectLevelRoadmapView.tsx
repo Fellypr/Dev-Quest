@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Image from "next/image";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Check } from "lucide-react";
 import { ExperienceLevelId } from "@/Features/Presentation";
 import {
@@ -10,6 +11,11 @@ import {
 } from "../Types/SelectLevel.Type";
 import { BackButton } from "../Components/BackButton";
 import { ContinueButton } from "../Components/ContinueButton";
+import {
+  MOTION_SPRING,
+  createCardContainerVariants,
+  createCardItemVariants,
+} from "../Constants/motionPresets";
 
 export const EXPERIENCE_LEVEL_OPTIONS: ExperienceLevelOption[] = [
   {
@@ -54,6 +60,9 @@ export function SelectLevelRoadmapView({
 }: SelectLevelViewProps) {
   const [selectedLevel, setSelectedLevel] =
     useState<ExperienceLevelId>(initialLevel);
+  const shouldReduceMotion = Boolean(useReducedMotion());
+  const containerVariants = createCardContainerVariants(0.045, shouldReduceMotion);
+  const itemVariants = createCardItemVariants(shouldReduceMotion);
 
   return (
     <section className="flex w-full flex-1 flex-col items-center justify-center overflow-y-auto px-4 pb-6 pt-4 sm:px-8">
@@ -81,25 +90,31 @@ export function SelectLevelRoadmapView({
         </div>
 
         {/* Grid de 4 Níveis de Experiência */}
-        <div className="grid w-full grid-cols-1 gap-4 md:grid-cols-2">
+        <motion.div
+          variants={containerVariants}
+          initial="hidden"
+          animate="shown"
+          className="grid w-full grid-cols-1 gap-4 md:grid-cols-2"
+        >
           {EXPERIENCE_LEVEL_OPTIONS.map((level) => {
             const isSelected = selectedLevel === level.id;
 
             return (
-              <button
+              <motion.button
                 key={level.id}
                 type="button"
+                variants={itemVariants}
                 aria-pressed={isSelected}
                 onClick={() => setSelectedLevel(level.id)}
-                className={`group relative flex min-h-34 w-full cursor-pointer items-center gap-4 overflow-hidden rounded-lg p-4 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-background ${
+                className={`group relative flex min-h-34 w-full cursor-pointer items-center gap-4 overflow-hidden rounded-lg border p-4 text-left transition-[transform,border-color,background-color,box-shadow] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-background [@media(hover:hover)_and_(pointer:fine)]:hover:-translate-y-0.5 active:scale-[0.985] motion-reduce:transform-none motion-reduce:active:scale-100 ${
                   isSelected
-                    ? "border-2 border-selected bg-surface-elevated shadow-glow-sm"
-                    : "border border-border-subtle bg-surface hover:border-border-strong hover:bg-surface-hover"
+                    ? "border-selected bg-surface-elevated ring-2 ring-selected/70 shadow-glow-sm"
+                    : "border-border-subtle bg-surface hover:border-border-strong hover:bg-surface-hover"
                 }`}
               >
                 {/* Avatar Circular */}
                 <div
-                  className={`relative size-18 shrink-0 overflow-hidden rounded-full border transition-colors sm:size-20 ${
+                  className={`relative size-18 shrink-0 overflow-hidden rounded-full border transition-colors duration-150 sm:size-20 ${
                     isSelected
                       ? "border-primary-400"
                       : "border-border-subtle group-hover:border-border-strong"
@@ -141,21 +156,37 @@ export function SelectLevelRoadmapView({
                   className="absolute top-4 right-4 flex items-center justify-center"
                   aria-hidden="true"
                 >
-                  {isSelected ? (
-                    <span className="flex size-6 items-center justify-center rounded-full bg-primary-600 shadow-sm">
-                      <Check
-                        className="size-3.5 text-on-primary"
-                        strokeWidth={2.8}
+                  <AnimatePresence mode="wait" initial={false}>
+                    {isSelected ? (
+                      <motion.span
+                        key="selected"
+                        initial={{ opacity: 0, scale: 0.85 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        exit={{ opacity: 0, scale: 0.85 }}
+                        transition={MOTION_SPRING.check}
+                        className="flex size-6 items-center justify-center rounded-full bg-primary-600 shadow-sm"
+                      >
+                        <Check
+                          className="size-3.5 text-on-primary"
+                          strokeWidth={2.8}
+                        />
+                      </motion.span>
+                    ) : (
+                      <motion.span
+                        key="unselected"
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        transition={{ duration: 0.12 }}
+                        className="size-5.5 rounded-full border border-border bg-surface-muted transition-colors duration-150 group-hover:border-border-strong"
                       />
-                    </span>
-                  ) : (
-                    <span className="size-5.5 rounded-full border border-border bg-surface-muted transition-colors group-hover:border-border-strong" />
-                  )}
+                    )}
+                  </AnimatePresence>
                 </div>
-              </button>
+              </motion.button>
             );
           })}
-        </div>
+        </motion.div>
 
         {/* Footer - Ações */}
         <div className="flex w-full flex-col items-center justify-between gap-4 border-t border-border-subtle pt-4 sm:flex-row">

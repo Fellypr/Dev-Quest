@@ -1,6 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import { Map } from "lucide-react";
+
+export type SideBarSection = "home" | "roadmaps";
+
+export interface SideBarProps {
+  activeSection?: SideBarSection;
+  onNavigate?: (section: SideBarSection) => void;
+}
 
 function HomeIcon() {
   return (
@@ -58,8 +66,14 @@ function LogoutIcon() {
   );
 }
 
-export function SideBar() {
+export function SideBar({
+  activeSection = "home",
+  onNavigate,
+}: SideBarProps) {
   const [isOpen, setIsOpen] = useState(false);
+
+  const navItemBaseClass =
+    "flex h-12 w-full cursor-pointer items-center gap-3 rounded-md px-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus";
 
   return (
     <aside
@@ -74,11 +88,16 @@ export function SideBar() {
         <DevQuestLogo isOpen={isOpen} />
       </div>
 
-      <nav className="w-full overflow-hidden">
-        <a
-          aria-current="page"
-          className="flex h-12 w-full items-center gap-3 rounded-md px-3 text-fg-secondary transition-colors hover:bg-surface-hover hover:text-fg-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-          href="#inicio"
+      <nav className="flex w-full flex-col gap-1.5 overflow-hidden">
+        <button
+          type="button"
+          aria-current={activeSection === "home" ? "page" : undefined}
+          onClick={() => onNavigate?.("home")}
+          className={`${navItemBaseClass} ${
+            activeSection === "home"
+              ? "bg-surface-hover text-fg-primary"
+              : "text-fg-secondary hover:bg-surface-hover hover:text-fg-primary"
+          }`}
         >
           <HomeIcon />
           <span
@@ -88,7 +107,27 @@ export function SideBar() {
           >
             Início
           </span>
-        </a>
+        </button>
+
+        <button
+          type="button"
+          aria-current={activeSection === "roadmaps" ? "page" : undefined}
+          onClick={() => onNavigate?.("roadmaps")}
+          className={`${navItemBaseClass} ${
+            activeSection === "roadmaps"
+              ? "bg-surface-hover text-fg-primary"
+              : "text-fg-secondary hover:bg-surface-hover hover:text-fg-primary"
+          }`}
+        >
+          <Map className="size-4.5 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+          <span
+            className={`text-body-md whitespace-nowrap transition-opacity duration-300 ${
+              isOpen ? "opacity-100" : "opacity-0"
+            }`}
+          >
+            Roadmaps
+          </span>
+        </button>
       </nav>
 
       <div className="min-h-px flex-1" />

@@ -43,6 +43,7 @@ export function SelectTechRoadmapView({
           </h3>
 
           <TechGrid
+            key={`techgrid-${selectedTrack}-${selectedStack}`}
             items={techList}
             selectedId={selectedTechId}
             onSelect={selectTech}

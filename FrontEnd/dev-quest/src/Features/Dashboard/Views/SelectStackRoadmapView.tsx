@@ -1,10 +1,15 @@
 "use client";
 
+import { motion, useReducedMotion } from "framer-motion";
 import { SelectStackViewProps } from "../Types/SelectStack.Type";
 import { useSelectStack } from "../Hooks/useSelectStack";
 import { StackCard } from "../Components/StackCard";
 import { BackButton } from "../Components/BackButton";
 import { ContinueButton } from "../Components/ContinueButton";
+import {
+  createCardContainerVariants,
+  createCardItemVariants,
+} from "../Constants/motionPresets";
 
 export function SelectStackRoadmapView({
   onBack,
@@ -15,6 +20,9 @@ export function SelectStackRoadmapView({
     initialStack,
     onContinue
   );
+  const shouldReduceMotion = Boolean(useReducedMotion());
+  const containerVariants = createCardContainerVariants(0.05, shouldReduceMotion);
+  const itemVariants = createCardItemVariants(shouldReduceMotion);
 
   return (
     <section className="flex w-full flex-1 flex-col items-center justify-center overflow-y-auto px-4 pb-6 pt-4 sm:px-8">
@@ -31,16 +39,26 @@ export function SelectStackRoadmapView({
         </div>
 
         {/* Grid - Stacks (FrontEnd, BackEnd) */}
-        <div className="grid w-full grid-cols-1 justify-items-center gap-8 lg:grid-cols-2">
+        <motion.div
+          variants={containerVariants}
+          initial="hidden"
+          animate="shown"
+          className="grid w-full grid-cols-1 justify-items-center gap-8 lg:grid-cols-2"
+        >
           {stacks.map((card) => (
-            <StackCard
+            <motion.div
               key={card.id}
-              card={card}
-              isActive={selectedStack === card.id}
-              onClick={() => selectStack(card.id)}
-            />
+              variants={itemVariants}
+              className="flex w-full justify-center"
+            >
+              <StackCard
+                card={card}
+                isActive={selectedStack === card.id}
+                onClick={() => selectStack(card.id)}
+              />
+            </motion.div>
           ))}
-        </div>
+        </motion.div>
 
         {/* Footer - Ações */}
         <div className="flex w-full flex-col items-center justify-between gap-4 border-t border-[#161f3b] pt-4 sm:flex-row">

@@ -1,10 +1,15 @@
 "use client";
 
 import { useState } from "react";
+import { motion, useReducedMotion } from "framer-motion";
 import {
   CriarRoadmapViewProps,
   TrackOptionId,
 } from "../Types/CreateRoadmap.Type";
+import {
+  createCardContainerVariants,
+  createCardItemVariants,
+} from "../Constants/motionPresets";
 import {
   CardDesenvolvimentoWeb,
   CardDesenvolvimentoMobile,
@@ -19,6 +24,9 @@ export function CriarRoadmapView({
 }: CriarRoadmapViewProps) {
   const [selectedTrack, setSelectedTrack] =
     useState<TrackOptionId>(initialTrack);
+  const shouldReduceMotion = Boolean(useReducedMotion());
+  const containerVariants = createCardContainerVariants(0.05, shouldReduceMotion);
+  const itemVariants = createCardItemVariants(shouldReduceMotion);
 
   const continueLabel =
     selectedTrack === "mobile"
@@ -39,16 +47,25 @@ export function CriarRoadmapView({
           </p>
         </div>
 
-        <div className="grid w-full grid-cols-1 justify-items-center gap-8 lg:grid-cols-2">
-          <CardDesenvolvimentoWeb
-            isActive={selectedTrack === "web"}
-            onClick={() => setSelectedTrack("web")}
-          />
-          <CardDesenvolvimentoMobile
-            isActive={selectedTrack === "mobile"}
-            onClick={() => setSelectedTrack("mobile")}
-          />
-        </div>
+        <motion.div
+          variants={containerVariants}
+          initial="hidden"
+          animate="shown"
+          className="grid w-full grid-cols-1 justify-items-center gap-8 lg:grid-cols-2"
+        >
+          <motion.div variants={itemVariants} className="flex w-full justify-center">
+            <CardDesenvolvimentoWeb
+              isActive={selectedTrack === "web"}
+              onClick={() => setSelectedTrack("web")}
+            />
+          </motion.div>
+          <motion.div variants={itemVariants} className="flex w-full justify-center">
+            <CardDesenvolvimentoMobile
+              isActive={selectedTrack === "mobile"}
+              onClick={() => setSelectedTrack("mobile")}
+            />
+          </motion.div>
+        </motion.div>
 
         <div className="flex w-full flex-col items-center justify-between gap-4 border-t border-[#161f3b] pt-4 sm:flex-row">
           <div className="flex items-center gap-2 text-[12px] text-[#808cad]">
