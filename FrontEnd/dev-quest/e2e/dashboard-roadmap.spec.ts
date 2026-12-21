@@ -277,6 +277,131 @@ test.describe("Dashboard - Fluxo de criação de roadmap e Seus Roadmaps", () =>
     expect(runtimeErrors).toEqual([]);
   });
 
+  test("Workspace Trilha Gamificada: entrar por 'Seus roadmaps' (C#) e voltar para 'Seus roadmaps'", async ({
+    page,
+  }) => {
+    const runtimeErrors = trackRuntimeErrors(page);
+
+    await page.goto("/Dashboard");
+
+    // Abre "Seus roadmaps" pela SideBar
+    await page
+      .getByRole("complementary", { name: /Navegação principal/i })
+      .getByRole("button", { name: /Roadmaps/i })
+      .click();
+    await expect(
+      page.getByRole("heading", { name: /^Seus roadmaps$/i })
+    ).toBeVisible();
+
+    // Seleciona o card de C# e clica em "Continuar"
+    const csharpArticle = page
+      .locator("article")
+      .filter({ hasText: "C#" })
+      .first();
+    await csharpArticle.getByRole("button", { name: /C#.*Condicionais/i }).click();
+    await csharpArticle.getByRole("button", { name: /Continuar/i }).click();
+
+    // Valida abertura da GamifiedTrailView para C#
+    await expect(
+      page.getByRole("heading", { name: /^Fundamentos de C#$/i })
+    ).toBeVisible();
+    await expect(page.getByText(/META: 0 \/ 80 XP/i)).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: /^Começar$/i })
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", {
+        name: /Desafio prático bloqueado: Aplicativo de Console CRUD \(\.NET CLI\)/i,
+      })
+    ).toBeDisabled();
+    await expect(
+      page.getByRole("heading", {
+        name: /Construir CRUD em Console \(\.NET CLI\)/i,
+      })
+    ).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: /Roteiro programático do tópico/i })
+    ).toBeVisible();
+    await expect(page.getByText("C# / .NET")).toBeVisible();
+    await expect(page.getByText(/0 \/ 780 XP \(0%\)/i)).toBeVisible();
+
+    // Retorna para "Seus roadmaps"
+    await page
+      .getByRole("button", { name: /Voltar para roadmaps/i })
+      .click();
+    await expect(
+      page.getByRole("heading", { name: /^Seus roadmaps$/i })
+    ).toBeVisible();
+
+    expect(runtimeErrors).toEqual([]);
+  });
+
+  test("Workspace Trilha Gamificada: criar roadmap Flutter, abrir trilha dinâmica pela Home e voltar para Home", async ({
+    page,
+  }) => {
+    const runtimeErrors = trackRuntimeErrors(page);
+
+    await page.goto("/Dashboard");
+
+    // Cria roadmap customizado Flutter (Mobile + Pleno)
+    await page
+      .getByRole("button", { name: /Criar novo roadmap/i })
+      .first()
+      .click();
+    await page
+      .getByRole("button", { name: /Desenvolvimento Mobile/i })
+      .click();
+    await page
+      .getByRole("button", { name: /Continuar para escolha de tecnologia/i })
+      .click();
+
+    await expect(
+      page.getByRole("heading", { name: /^Mobile$/i })
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Flutter" }).click();
+    await page
+      .getByRole("button", { name: /Continuar para calibração de nível/i })
+      .click();
+
+    await expect(page.getByText(/Calibração • Flutter/i)).toBeVisible();
+    await page.getByRole("button", { name: /Pleno/i }).click();
+    await page.getByRole("button", { name: /Criar roadmap/i }).click();
+
+    // Na Home, clica em "Continuar" no card do roadmap Flutter
+    await expect(
+      page.getByRole("heading", { name: /Seus Roadmaps/i })
+    ).toBeVisible();
+    await page.getByRole("button", { name: /Continuar/i }).first().click();
+
+    // Valida trilha gerada dinamicamente para Flutter
+    await expect(
+      page.getByRole("heading", { name: /^Fundamentos de Flutter$/i })
+    ).toBeVisible();
+    await expect(page.getByText("FLUTTER", { exact: true })).toBeVisible();
+    await expect(page.getByText(/Nível: Pleno/i)).toBeVisible();
+    await expect(
+      page.getByText(/Base e Sintaxe de Flutter/i).first()
+    ).toBeVisible();
+    await expect(
+      page.getByRole("heading", {
+        name: /Projeto Prático Inicial em Flutter/i,
+      })
+    ).toBeVisible();
+
+    // Volta para a Home
+    await page
+      .getByRole("button", { name: /Voltar para roadmaps/i })
+      .click();
+    await expect(
+      page.getByRole("heading", { name: /Seus Roadmaps/i })
+    ).toBeVisible();
+    await expect(
+      page.getByText(/Trilha ativa baseada nas suas escolhas/i)
+    ).toBeVisible();
+
+    expect(runtimeErrors).toEqual([]);
+  });
+
   test.describe("Com prefers-reduced-motion: reduce", () => {
     test.use({ reducedMotion: "reduce" });
 
