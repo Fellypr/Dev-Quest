@@ -14,9 +14,15 @@ import { SelectStackRoadmapView } from "./Views/SelectStackRoadmapView";
 import { SelectTechRoadmapView } from "./Views/SelectTechRoadmapView";
 import { SelectLevelRoadmapView } from "./Views/SelectLevelRoadmapView";
 import { MyRoadmapsView } from "./Views/MyRoadmapsView";
+import { GamifiedTrailView } from "./Views/GamifiedTrailView";
 import { TrackOptionId } from "./Types/CreateRoadmap.Type";
 import { StackOptionId } from "./Types/SelectStack.Type";
 import { UserRoadmapItem } from "./Types/RoadmapsList.Type";
+import {
+  GamifiedTrailData,
+  TrailBossQuest,
+  TrailLessonItem,
+} from "./Types/GamifiedTrail.Type";
 import {
   NavigationDirection,
   createStepVariants,
@@ -31,10 +37,13 @@ import {
 type DashboardView =
   | "home"
   | "meus-roadmaps"
+  | "trilha-roadmap"
   | "criar-roadmap"
   | "escolher-stack"
   | "escolher-linguagem"
   | "calibrar-nivel";
+
+type TrailReturnView = "home" | "meus-roadmaps";
 
 export function DashboardMain() {
   const [activeView, setActiveView] = useState<DashboardView>("home");
@@ -44,6 +53,10 @@ export function DashboardMain() {
   const [selectedTech, setSelectedTech] = useState<TechItem | null>(null);
   const [selectedLevel, setSelectedLevel] =
     useState<ExperienceLevelId>("estagiario");
+  const [selectedStudyRoadmap, setSelectedStudyRoadmap] =
+    useState<UserRoadmapItem | null>(null);
+  const [trailReturnView, setTrailReturnView] =
+    useState<TrailReturnView>("meus-roadmaps");
   const { setPreferences } = useUserPreferences();
   const shouldReduceMotion = Boolean(useReducedMotion());
   const stepVariants = createStepVariants(shouldReduceMotion);
@@ -56,16 +69,42 @@ export function DashboardMain() {
     setActiveView(nextView);
   };
 
-  const handleContinueRoadmap = (_roadmap: UserRoadmapItem) => {
-    void _roadmap;
-    // Preparado para futura navegação à tela de estudo/lições do roadmap selecionado.
+  const openTrailWorkspace = (
+    roadmap: UserRoadmapItem | null,
+    origin: TrailReturnView
+  ) => {
+    setSelectedStudyRoadmap(roadmap);
+    setTrailReturnView(origin);
+    navigateTo("trilha-roadmap", 1);
+  };
+
+  const handleStartLesson = (
+    _lesson: TrailLessonItem,
+    _trail: GamifiedTrailData
+  ) => {
+    void _lesson;
+    void _trail;
+    // Preparado para futura navegação à tela interativa de lição.
+  };
+
+  const handleOpenChallenge = (
+    _challenge: TrailBossQuest,
+    _trail: GamifiedTrailData
+  ) => {
+    void _challenge;
+    void _trail;
+    // Preparado para futura navegação à tela de desafio prático da unidade.
   };
 
   return (
     <MotionConfig reducedMotion="user">
       <main className="flex h-screen overflow-hidden">
         <SideBar
-          activeSection={activeView === "meus-roadmaps" ? "roadmaps" : "home"}
+          activeSection={
+            activeView === "meus-roadmaps" || activeView === "trilha-roadmap"
+              ? "roadmaps"
+              : "home"
+          }
           onNavigate={(section) =>
             navigateTo(
               section === "roadmaps" ? "meus-roadmaps" : "home",
@@ -96,6 +135,7 @@ export function DashboardMain() {
                 >
                   <HomeDashboardView
                     onCreateRoadmap={() => navigateTo("criar-roadmap", 1)}
+                    onContinueRoadmap={() => openTrailWorkspace(null, "home")}
                   />
                 </Suspense>
               </motion.div>
@@ -113,7 +153,28 @@ export function DashboardMain() {
               >
                 <MyRoadmapsView
                   onCreateRoadmap={() => navigateTo("criar-roadmap", 1)}
-                  onContinueRoadmap={handleContinueRoadmap}
+                  onContinueRoadmap={(roadmap) =>
+                    openTrailWorkspace(roadmap, "meus-roadmaps")
+                  }
+                />
+              </motion.div>
+            )}
+
+            {activeView === "trilha-roadmap" && (
+              <motion.div
+                key="trilha-roadmap"
+                custom={direction}
+                variants={stepVariants}
+                initial="initial"
+                animate="animate"
+                exit="exit"
+                className="flex flex-1 flex-col"
+              >
+                <GamifiedTrailView
+                  roadmap={selectedStudyRoadmap}
+                  onBack={() => navigateTo(trailReturnView, -1)}
+                  onStartLesson={handleStartLesson}
+                  onOpenChallenge={handleOpenChallenge}
                 />
               </motion.div>
             )}

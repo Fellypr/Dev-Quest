@@ -8,9 +8,13 @@ import { useUserPreferences } from "@/Features/Presentation";
 
 type HomeDashboardViewProps = {
   onCreateRoadmap: () => void;
+  onContinueRoadmap?: () => void;
 };
 
-export function HomeDashboardView({ onCreateRoadmap }: HomeDashboardViewProps) {
+export function HomeDashboardView({
+  onCreateRoadmap,
+  onContinueRoadmap,
+}: HomeDashboardViewProps) {
   const searchParams = useSearchParams();
   const { preferences } = useUserPreferences();
   const activeArea = searchParams.get("area") || preferences?.area?.label;
@@ -46,7 +50,7 @@ export function HomeDashboardView({ onCreateRoadmap }: HomeDashboardViewProps) {
             level={activeLevel || "junior"}
             area={activeArea || "Desenvolvimento Web"}
             progress={20}
-            onContinue={onCreateRoadmap}
+            onContinue={onContinueRoadmap ?? onCreateRoadmap}
           />
           <CartaDeConviteRoadmap onCreateRoadmap={onCreateRoadmap} />
         </div>
