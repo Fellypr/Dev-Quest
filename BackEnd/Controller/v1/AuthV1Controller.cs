@@ -1,8 +1,7 @@
-using System.IdentityModel.Tokens.Jwt;
-using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Asp.Versioning;
+using BackEnd.Extensions;
 using BackEnd.interfaces;
 using BackEnd.DTOs.v1;
 
@@ -89,7 +88,7 @@ namespace BackEnd.controller
         [HttpGet("me")]
         public async Task<IActionResult> GetMe(CancellationToken cancellationToken)
         {
-            if (!TryGetAuthenticatedUserId(out var userId))
+            if (!User.TryGetAuthenticatedUserId(out var userId))
             {
                 return Unauthorized(ApiResponse<UserProfileV1Dto>.Erro("Identificador do usuário inválido ou ausente no token."));
             }
@@ -101,21 +100,6 @@ namespace BackEnd.controller
             }
 
             return Ok(response);
-        }
-
-        private bool TryGetAuthenticatedUserId(out int userId)
-        {
-            var claimValue = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
-                ?? User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value;
-
-            if (int.TryParse(claimValue, out var parsedClaimId) && parsedClaimId > 0)
-            {
-                userId = parsedClaimId;
-                return true;
-            }
-
-            userId = 0;
-            return false;
         }
 
         private string? GetClientIpAddress()

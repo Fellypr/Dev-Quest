@@ -1,5 +1,6 @@
 #nullable enable
 using System.Text.Json;
+using BackEnd.Configuration;
 using BackEnd.Data;
 using BackEnd.DTOs.v1;
 using BackEnd.interfaces;
@@ -7,6 +8,7 @@ using BackEnd.Models;
 using BackEnd.Prompts;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace BackEnd.services;
 
@@ -16,17 +18,23 @@ public class RoadmapService : IRoadmapService
     private readonly IAiRequestService _aiRequestService;
     private readonly IGamificationService _gamificationService;
     private readonly ILogger<RoadmapService> _logger;
+    private readonly ILessonPrefetchQueue? _lessonPrefetchQueue;
+    private readonly LessonPrefetchSettings _prefetchSettings;
 
     public RoadmapService(
         AppDbContext context,
         IAiRequestService aiRequestService,
         IGamificationService gamificationService,
-        ILogger<RoadmapService> logger)
+        ILogger<RoadmapService> logger,
+        ILessonPrefetchQueue? lessonPrefetchQueue = null,
+        IOptions<LessonPrefetchSettings>? prefetchSettings = null)
     {
         _context = context;
         _aiRequestService = aiRequestService;
         _gamificationService = gamificationService;
         _logger = logger;
+        _lessonPrefetchQueue = lessonPrefetchQueue;
+        _prefetchSettings = prefetchSettings?.Value ?? new LessonPrefetchSettings();
     }
 
     public async Task<ApiResponse<CreateRoadmapResponseV1Dto>> CreateRoadmapAsync(
@@ -93,7 +101,8 @@ public class RoadmapService : IRoadmapService
 
         var aiRequest = new AiCompletionRequestV1Dto(
             Model: string.Empty,
-            Messages: messages
+            Messages: messages,
+            ResponseFormat: new AiResponseFormatV1Dto("json_object")
         );
 
         var aiResponse = await _aiRequestService.RequestOpenRouterCompletion(aiRequest, cancellationToken);
@@ -181,6 +190,8 @@ public class RoadmapService : IRoadmapService
             }
         }
 
+        EnqueueInitialLessonsPrefetch(profile, userId);
+
         var responseDto = MapToResponseDto(profile, effectiveExperienceLevel);
         return ApiResponse<CreateRoadmapResponseV1Dto>.Ok(responseDto, "Roadmap gerado e salvo com sucesso.");
     }
@@ -191,18 +202,44 @@ public class RoadmapService : IRoadmapService
         int userId,
         CancellationToken cancellationToken = default)
     {
-        var profile = await _context.UserTechProfiles
-            .Include(p => p.User)
-            .Include(p => p.RoadmapTopics)
-                .ThenInclude(t => t.RoadmapLessons)
-            .FirstOrDefaultAsync(p => p.RoadmapId == roadmapId && p.IdUser == userId, cancellationToken);
+        var responseDto = await _context.UserTechProfiles
+            .AsNoTracking()
+            .Where(p => p.RoadmapId == roadmapId && p.IdUser == userId)
+            .Select(p => new CreateRoadmapResponseV1Dto
+            {
+                RoadmapId = p.RoadmapId,
+                IdUser = p.IdUser,
+                Specialty = p.Specialty ?? string.Empty,
+                Stack = p.Stack ?? string.Empty,
+                Language = p.Language ?? string.Empty,
+                ExperienceLevel = p.User != null ? p.User.LevelTitle ?? string.Empty : string.Empty,
+                Topics = p.RoadmapTopics.Select(t => new RoadmapTopicResponseV1Dto
+                {
+                    IdTopic = t.IdTopic,
+                    RoadmapId = t.RoadmapId,
+                    Title = t.Title ?? string.Empty,
+                    Challenge = t.Challenge ?? string.Empty,
+                    PointsXpTotal = t.PointsXpTotal,
+                    PercentProgress = t.PercentProgress,
+                    IsCompleted = t.IsCompleted,
+                    Lessons = t.RoadmapLessons.Select(l => new RoadmapLessonResponseV1Dto
+                    {
+                        IdLesson = l.IdLesson,
+                        RoadmapTopicId = l.RoadmapTopicId,
+                        Subject = l.Subject ?? string.Empty,
+                        ExplanationOfTheSubject = l.ExplanationOfTheSubject ?? string.Empty,
+                        HasGeneratedContent = !string.IsNullOrEmpty(l.GeneratedContent)
+                    }).ToList()
+                }).ToList()
+            })
+            .FirstOrDefaultAsync(cancellationToken);
 
-        if (profile == null)
+        if (responseDto == null)
         {
             return ApiResponse<CreateRoadmapResponseV1Dto>.Erro("Roadmap não encontrado.");
         }
 
-        var responseDto = MapToResponseDto(profile, profile.User?.LevelTitle ?? string.Empty);
+        PopulateRoadmapTotals(responseDto);
         return ApiResponse<CreateRoadmapResponseV1Dto>.Ok(responseDto);
     }
     
@@ -211,15 +248,44 @@ public class RoadmapService : IRoadmapService
         int userId,
         CancellationToken cancellationToken = default)
     {
-        var profiles = await _context.UserTechProfiles
-            .Include(p => p.User)
-            .Include(p => p.RoadmapTopics)
-                .ThenInclude(t => t.RoadmapLessons)
+        var dtos = await _context.UserTechProfiles
+            .AsNoTracking()
             .Where(p => p.IdUser == userId)
             .OrderByDescending(p => p.RoadmapId)
+            .Select(p => new CreateRoadmapResponseV1Dto
+            {
+                RoadmapId = p.RoadmapId,
+                IdUser = p.IdUser,
+                Specialty = p.Specialty ?? string.Empty,
+                Stack = p.Stack ?? string.Empty,
+                Language = p.Language ?? string.Empty,
+                ExperienceLevel = p.User != null ? p.User.LevelTitle ?? string.Empty : string.Empty,
+                Topics = p.RoadmapTopics.Select(t => new RoadmapTopicResponseV1Dto
+                {
+                    IdTopic = t.IdTopic,
+                    RoadmapId = t.RoadmapId,
+                    Title = t.Title ?? string.Empty,
+                    Challenge = t.Challenge ?? string.Empty,
+                    PointsXpTotal = t.PointsXpTotal,
+                    PercentProgress = t.PercentProgress,
+                    IsCompleted = t.IsCompleted,
+                    Lessons = t.RoadmapLessons.Select(l => new RoadmapLessonResponseV1Dto
+                    {
+                        IdLesson = l.IdLesson,
+                        RoadmapTopicId = l.RoadmapTopicId,
+                        Subject = l.Subject ?? string.Empty,
+                        ExplanationOfTheSubject = l.ExplanationOfTheSubject ?? string.Empty,
+                        HasGeneratedContent = !string.IsNullOrEmpty(l.GeneratedContent)
+                    }).ToList()
+                }).ToList()
+            })
             .ToListAsync(cancellationToken);
 
-        var dtos = profiles.Select(p => MapToResponseDto(p, p.User?.LevelTitle ?? string.Empty)).ToList();
+        foreach (var dto in dtos)
+        {
+            PopulateRoadmapTotals(dto);
+        }
+
         return ApiResponse<IEnumerable<CreateRoadmapResponseV1Dto>>.Ok(dtos);
     }
 
@@ -299,6 +365,8 @@ public class RoadmapService : IRoadmapService
             await _context.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
 
+            await EnqueueNextTopicPrefetchAsync(topic.RoadmapId, topic.IdTopic, userId, cancellationToken);
+
             return ApiResponse<CompleteTopicResponseV1Dto>.Ok(
                 BuildCompleteTopicDto(topic.IdTopic, xpEarned, user, leveledUp, isCompleted: true),
                 "Tópico concluído com sucesso.");
@@ -326,6 +394,69 @@ public class RoadmapService : IRoadmapService
             await transaction.RollbackAsync(cancellationToken);
             _logger.LogError(ex, "Erro ao concluir o tópico {TopicId} para o usuário {UserId}.", topicId, userId);
             return ApiResponse<CompleteTopicResponseV1Dto>.Erro("Ocorreu um erro ao concluir o tópico.");
+        }
+    }
+
+    private void EnqueueInitialLessonsPrefetch(UserTechProfile profile, int userId)
+    {
+        if (_lessonPrefetchQueue == null || !_prefetchSettings.Enabled || _prefetchSettings.InitialLessonsCount <= 0)
+        {
+            return;
+        }
+
+        var initialLessonIds = profile.RoadmapTopics
+            .OrderBy(t => t.IdTopic)
+            .SelectMany(t => t.RoadmapLessons.OrderBy(l => l.IdLesson))
+            .Take(_prefetchSettings.InitialLessonsCount)
+            .Select(l => l.IdLesson);
+
+        foreach (var lessonId in initialLessonIds)
+        {
+            _lessonPrefetchQueue.TryEnqueue(lessonId, userId);
+        }
+    }
+
+    private async Task EnqueueNextTopicPrefetchAsync(
+        int roadmapId,
+        int completedTopicId,
+        int userId,
+        CancellationToken cancellationToken)
+    {
+        if (_lessonPrefetchQueue == null || !_prefetchSettings.Enabled || _prefetchSettings.LookaheadCount <= 0)
+        {
+            return;
+        }
+
+        try
+        {
+            var nextLessonIds = await _context.RoadmapLessons
+                .AsNoTracking()
+                .Where(l =>
+                    l.RoadmapTopics.RoadmapId == roadmapId &&
+                    l.RoadmapTopicId > completedTopicId &&
+                    string.IsNullOrEmpty(l.GeneratedContent))
+                .OrderBy(l => l.RoadmapTopicId)
+                .ThenBy(l => l.IdLesson)
+                .Select(l => l.IdLesson)
+                .Take(_prefetchSettings.LookaheadCount)
+                .ToListAsync(cancellationToken);
+
+            foreach (var lessonId in nextLessonIds)
+            {
+                _lessonPrefetchQueue.TryEnqueue(lessonId, userId);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Não falha a conclusão do tópico se o cliente cancelar durante o enfileiramento de prefetch
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(
+                ex,
+                "[LessonPrefetch] Falha não bloqueante ao enfileirar aulas do próximo tópico | roadmapId={RoadmapId} | completedTopicId={TopicId}",
+                roadmapId,
+                completedTopicId);
         }
     }
 
@@ -369,16 +500,12 @@ public class RoadmapService : IRoadmapService
                 IdLesson = l.IdLesson,
                 RoadmapTopicId = l.RoadmapTopicId,
                 Subject = l.Subject,
-                ExplanationOfTheSubject = l.ExplanationOfTheSubject
+                ExplanationOfTheSubject = l.ExplanationOfTheSubject,
+                HasGeneratedContent = !string.IsNullOrWhiteSpace(l.GeneratedContent)
             }).ToList() ?? new List<RoadmapLessonResponseV1Dto>()
         }).ToList() ?? new List<RoadmapTopicResponseV1Dto>();
 
-        var totalXp = topics.Sum(t => t.PointsXpTotal);
-        var overallProgress = topics.Count > 0
-            ? (int)Math.Round(topics.Average(t => t.PercentProgress))
-            : 0;
-
-        return new CreateRoadmapResponseV1Dto
+        var dto = new CreateRoadmapResponseV1Dto
         {
             RoadmapId = profile.RoadmapId,
             IdUser = profile.IdUser,
@@ -386,9 +513,18 @@ public class RoadmapService : IRoadmapService
             Stack = profile.Stack,
             Language = profile.Language,
             ExperienceLevel = !string.IsNullOrWhiteSpace(experienceLevel) ? experienceLevel : profile.User?.LevelTitle ?? string.Empty,
-            TotalXp = totalXp,
-            PercentProgress = overallProgress,
             Topics = topics
         };
+
+        PopulateRoadmapTotals(dto);
+        return dto;
+    }
+
+    private static void PopulateRoadmapTotals(CreateRoadmapResponseV1Dto dto)
+    {
+        dto.TotalXp = dto.Topics.Sum(t => t.PointsXpTotal);
+        dto.PercentProgress = dto.Topics.Count > 0
+            ? (int)Math.Round(dto.Topics.Average(t => t.PercentProgress))
+            : 0;
     }
 }

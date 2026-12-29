@@ -38,8 +38,7 @@ public class AiRequestService : IAiRequestService
 
         var model = string.IsNullOrWhiteSpace(request.Model) ? _settings.DefaultModel : request.Model;
         var requestPayload = request with {
-            Model = model,
-            ResponseFormat = new AiResponseFormatV1Dto("json_object")
+            Model = model
         };
 
         var stopwatch = Stopwatch.StartNew();
@@ -103,7 +102,14 @@ public class AiRequestService : IAiRequestService
                 completionResponse?.Usage?.PromptTokens ?? 0,
                 completionResponse?.Usage?.CompletionTokens ?? 0);
 
-            var cleanedContent = CleanJsonFences(assistantContent);
+            var isJsonMode = string.Equals(
+                requestPayload.ResponseFormat?.Type,
+                "json_object",
+                StringComparison.OrdinalIgnoreCase);
+
+            var cleanedContent = isJsonMode
+                ? CleanJsonFences(assistantContent)
+                : CleanMarkdownResponse(assistantContent);
 
             return ApiResponse<string>.Ok(cleanedContent, "Resposta gerada com sucesso");
         }
@@ -158,6 +164,30 @@ public class AiRequestService : IAiRequestService
             {
                 trimmed = trimmed[firstBrace..(lastBrace + 1)];
             }
+        }
+
+        return trimmed;
+    }
+
+    private static string CleanMarkdownResponse(string content)
+    {
+        var trimmed = content.Trim();
+
+        // Remove eventual bloco <think>...</think> caso algum modelo de raciocínio vaze na saída
+        var thinkEnd = trimmed.IndexOf("</think>", StringComparison.OrdinalIgnoreCase);
+        if (trimmed.StartsWith("<think>", StringComparison.OrdinalIgnoreCase) && thinkEnd >= 0)
+        {
+            trimmed = trimmed[(thinkEnd + "</think>".Length)..].Trim();
+        }
+
+        // Remove apenas cercas externas ```markdown ... ``` se o modelo embrulhou o documento inteiro
+        if (trimmed.StartsWith("```markdown", StringComparison.OrdinalIgnoreCase) && trimmed.EndsWith("```", StringComparison.Ordinal))
+        {
+            trimmed = trimmed["```markdown".Length..^3].Trim();
+        }
+        else if (trimmed.StartsWith("```md", StringComparison.OrdinalIgnoreCase) && trimmed.EndsWith("```", StringComparison.Ordinal))
+        {
+            trimmed = trimmed["```md".Length..^3].Trim();
         }
 
         return trimmed;

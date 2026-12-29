@@ -56,6 +56,7 @@ erDiagram
         int RoadmapTopicId FK "Chave estrangeira referenciando RoadmapTopics(IdTopic)"
         string Subject "Assunto e título pedagógico da lição"
         string ExplanationOfTheSubject "Explicação teórica e orientações didáticas da lição"
+        string GeneratedContent "Conteúdo gerado persistido para a lição (text, nullable no banco, padrão vazio no modelo)"
     }
 ```
 
@@ -71,7 +72,7 @@ As entidades C# estão localizadas na pasta `Models/` e são mapeadas para o ban
 | `RefreshToken` | `RefreshTokens` | Persiste o estado das sessões ativas, auditoria de IPs (`CreatedByIp`, `RevokedByIp`) e **rastreabilidade de linhagem** (`ReplacedByTokenHash`). Armazena apenas o **hash SHA-256 (`TokenHash`)** do token emitido. |
 | `UserTechProfile` | `UserTechProfiles` | Representa uma trilha de aprendizagem personalizada associada ao foco técnico (especialidade, stack, linguagem) do usuário. |
 | `RoadmapTopics` | `RoadmapTopics` | Representa os módulos progressivos gerados pela IA, contendo desafio prático, controle de progresso e gamificação com pontos de XP. |
-| `RoadmapLessons` | `RoadmapLessons` | Contém as lições didáticas detalhadas subordinadas a cada tópico, servindo de base teórica para resolver o desafio. |
+| `RoadmapLessons` | `RoadmapLessons` | Contém as lições didáticas detalhadas subordinadas a cada tópico, incluindo explicação teórica (`ExplanationOfTheSubject`) e conteúdo gerado persistido (`GeneratedContent`). |
 
 ---
 
@@ -155,3 +156,4 @@ As modificações de estrutura do banco de dados são versionadas na pasta `Migr
 | `20261023125354` | `AddRefreshTokenTable` | Criação inicial da tabela `RefreshTokens` vinculada a `AppUsers`. |
 | `20261120182825` | `RenameTokenToTokenHashInRefreshToken` | Renomeação da coluna `Token` para `TokenHash` para armazenar hash SHA-256. |
 | `20261124194738` | `AddReplacementHistoryAndIpToRefreshToken` | Adição das colunas `CreatedByIp`, `RevokedByIp` e `ReplacedByTokenHash` para linhagem e auditoria de IPs (SCRUM-13 e SCRUM-14). |
+| `20261222201427` | `AddGeneratedContentToRoadmapLessons` | Adição da coluna `GeneratedContent` (`text`, `nullable: true`) à tabela `RoadmapLessons`. |

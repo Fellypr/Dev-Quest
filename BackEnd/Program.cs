@@ -63,6 +63,10 @@ builder.Services.Configure<OpenRouterSettings>(
     builder.Configuration.GetSection(OpenRouterSettings.SectionName)
 );
 
+builder.Services.Configure<LessonPrefetchSettings>(
+    builder.Configuration.GetSection(LessonPrefetchSettings.SectionName)
+);
+
 builder.Services.Configure<JwtSettings>(
     builder.Configuration.GetSection("Jwt")
 );
@@ -99,8 +103,13 @@ builder.Services.AddAuthorization();
 
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IJwtService, JwtService>();
-builder.Services.AddScoped<IRoadmapService,RoadmapService>();
+builder.Services.AddScoped<IRoadmapService, RoadmapService>();
+builder.Services.AddScoped<ILessonContentService, LessonContentService>();
 builder.Services.AddScoped<IGamificationService, GamificationService>();
+
+builder.Services.AddSingleton<ILessonPrefetchQueue, LessonPrefetchQueue>();
+builder.Services.AddSingleton<ILessonGenerationCoordinator, LessonGenerationCoordinator>();
+builder.Services.AddHostedService<LessonPrefetchBackgroundService>();
 
 builder.Services.AddHttpClient<IAiRequestService, AiRequestService>((serviceProvider, client) =>
 {

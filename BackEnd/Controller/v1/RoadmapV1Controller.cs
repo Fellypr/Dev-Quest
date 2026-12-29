@@ -1,7 +1,6 @@
-using System.IdentityModel.Tokens.Jwt;
-using System.Security.Claims;
 using Asp.Versioning;
 using BackEnd.DTOs.v1;
+using BackEnd.Extensions;
 using BackEnd.interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -104,7 +103,7 @@ public class RoadmapV1Controller : ControllerBase
         [FromRoute] int id,
         CancellationToken cancellationToken)
     {
-        if (!TryGetAuthenticatedUserId(out var userId))
+        if (!User.TryGetAuthenticatedUserId(out var userId))
         {
             return Unauthorized(ApiResponse<CompleteTopicResponseV1Dto>.Erro("Usuário não autenticado."));
         }
@@ -133,21 +132,6 @@ public class RoadmapV1Controller : ControllerBase
         return Ok(response);
     }
 
-    private bool TryGetAuthenticatedUserId(out int userId)
-    {
-        var claimValue = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
-            ?? User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value;
-
-        if (int.TryParse(claimValue, out var parsedClaimId) && parsedClaimId > 0)
-        {
-            userId = parsedClaimId;
-            return true;
-        }
-
-        userId = 0;
-        return false;
-    }
-
     private bool TryResolveUserId(int? explicitUserId, out int userId)
     {
         if (explicitUserId.HasValue && explicitUserId.Value > 0)
@@ -156,10 +140,7 @@ public class RoadmapV1Controller : ControllerBase
             return true;
         }
 
-        var claimValue = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
-            ?? User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value;
-
-        if (int.TryParse(claimValue, out var parsedClaimId) && parsedClaimId > 0)
+        if (User.TryGetAuthenticatedUserId(out var parsedClaimId))
         {
             userId = parsedClaimId;
             return true;

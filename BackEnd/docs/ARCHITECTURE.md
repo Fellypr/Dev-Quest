@@ -10,11 +10,13 @@ O sistema adota uma separação rigorosa de responsabilidades baseada nos princ�
 
 ```mermaid
 graph TD
-    Client["Front-End / Mobile / Swagger"] -->|HTTP / JSON| Controller["Controllers (v1)<br/>• AuthV1Controller<br/>• AiV1Controller<br/>• RoadmapV1Controller"]
-    Controller -->|DTOs Tipados| Services["Camada de Serviços (Services)<br/>• AuthService<br/>• JwtService<br/>• AiRequestService<br/>• RoadmapService"]
-    Services -->|Contratos de Interfaces| Interfaces["Interfaces Abstratas<br/>• IAuthService, IJwtService<br/>• IAiRequestService, IRoadmapService"]
+    Client["Front-End / Mobile / Swagger"] -->|HTTP / JSON| Controller["Controllers (v1)<br/>• AuthV1Controller<br/>• AiV1Controller<br/>• RoadmapV1Controller<br/>• LessonV1Controller"]
+    Controller -->|DTOs Tipados| Services["Camada de Serviços (Services)<br/>• AuthService, JwtService<br/>• AiRequestService, RoadmapService<br/>• LessonContentService"]
+    Services -->|Contratos de Interfaces| Interfaces["Interfaces Abstratas<br/>• IAuthService, IJwtService<br/>• IAiRequestService, IRoadmapService<br/>• ILessonContentService<br/>• ILessonPrefetchQueue, ILessonGenerationCoordinator"]
+    Services -->|Enfileira Prefetch| BgWorker["Background & Concorrência<br/>• LessonPrefetchQueue (Channel Bounded)<br/>• LessonPrefetchBackgroundService<br/>• LessonGenerationCoordinator (Single-Flight)"]
+    BgWorker -->|PrefetchLessonContentAsync| Services
     Services -->|Entity Framework Core| Data["Acesso a Dados (Data)<br/>• AppDbContext"]
-    Services -->|Prompts com Guardrails| Prompts["Prompts Pedagógicos<br/>• RoadmapPrompt"]
+    Services -->|Prompts com Guardrails| Prompts["Prompts Pedagógicos<br/>• RoadmapPrompt<br/>• LessonContentPrompt"]
     Services -->|HttpClient Resiliente| OpenRouter["Provedor de IA Externo<br/>(OpenRouter / LLM)"]
     Data -->|Npgsql| DB[(PostgreSQL Database)]
 ```
@@ -135,14 +137,93 @@ Para garantir desacoplamento total entre o cliente HTTP, o modelo de linguagem e
 
 ### 3.2. Guardrails e Sanitização de Prompts (`RoadmapPrompt.cs`)
 * **Prompt Injection Defense:** A classe `RoadmapPrompt` sanitiza os parâmetros de entrada (`Specialty`, `Stack`, `Language`) para remover tentativas de injeção de instruções maliciosas.
-* **Schema JSON Estrito:** O system prompt instrui a IA a responder **estritamente em formato JSON puro**, sem markdown ou texto conversacional.
+* **Schema JSON Estrito:** O system prompt instrui a IA a responder **estritamente em formato JSON puro**, sem markdown ou texto conversacional. O `RoadmapService` passa explicitamente `ResponseFormat: new AiResponseFormatV1Dto("json_object")`, fazendo o `AiRequestService` aplicar `CleanJsonFences` na resposta.
 * **Fallback e Tratamento de Exceções:** Caso a IA responda fora do schema esperado, o `RoadmapService` captura a falha de desserialização com `JsonException`, registra logs de erro e devolve resposta amigável ao cliente sem quebrar a aplicação.
+
+### 3.3. Geração Sob Demanda de Conteúdo de Aulas (`LessonV1Controller` + `LessonContentService` + Cache-Aside)
+
+Para evitar custos excessivos de tokens e latência na criação inicial do roadmap, o subdomínio de aulas foi isolado em um controlador próprio (`LessonV1Controller` em `/api/v1/lessons`, com `[Authorize]` no nível da classe) apoiado pelo serviço `LessonContentService` (`ILessonContentService`), seguindo o padrão **Cache-Aside**:
+
+```mermaid
+flowchart TD
+    A["GET /api/v1/lessons/{lessonId}/content<br/>ou POST /api/v1/lessons/{lessonId}/content/regenerate"] --> B["Valida JWT [Authorize]<br/>User.TryGetAuthenticatedUserId(...)"]
+    B --> C["Consulta projetada AsNoTracking() pela PK IdLesson<br/>(carrega aula, tópico, trilha, nível e OwnerUserId)"]
+    C --> D{Aula existe?}
+    D -- Não --> E["404 Not Found"]
+    D -- Sim --> F{"OwnerUserId == userId?<br/>(Proteção BOLA/IDOR)"}
+    F -- Não --> G["403 Forbidden"]
+    F -- Sim --> H{"GET (forceRegenerate=false) e<br/>GeneratedContent preenchido?"}
+    H -- Sim --> I["Dispara Lookahead Prefetch<br/>200 OK (FromCache = true)"]
+    H -- Não --> SF["LessonGenerationCoordinator<br/>(Single-Flight por lessonId em AsyncServiceScope)"]
+    SF --> J["Revalida cache → Monta LessonContentPrompt<br/>e chama IAiRequestService (ResponseFormat=null, reasoning.effort=low)"]
+    J --> K["AiRequestService.CleanMarkdownResponse<br/>(remove &lt;think&gt;...&lt;/think&gt; e cercas markdown externas)"]
+    K --> L["Persiste Markdown puro em GeneratedContent via ExecuteUpdateAsync<br/>(UPDATE direcionado pela PK, sem tracking)"]
+    L --> M["Dispara Lookahead Prefetch<br/>200 OK (FromCache = false)"]
+```
+
+#### Decisões Técnicas e Otimizações SQL / IA:
+1. **Isolamento de Subdomínio:** O subdomínio de aulas é totalmente separado do módulo de roadmaps, composto por `LessonV1Controller` + `LessonContentService` + `LessonContentPrompt` + `LessonContentV1Dto`, separando leitura com cache (`GET .../content`) da ação explícita de regeneração (`POST .../content/regenerate`).
+2. **Resposta Direta em Markdown Puro + Guardrails (`LessonContentPrompt` e `AiRequestService`):**
+   - A geração de aulas envia `ResponseFormat: null` e `Reasoning: new AiReasoningV1Dto("low")` via `AiCompletionRequestV1Dto` (que omite campos `null` na serialização com `JsonIgnoreCondition.WhenWritingNull`).
+   - O `LessonContentPrompt` solicita a resposta **diretamente em Markdown puro** (sem embrulhar em JSON), de forma objetiva e enxuta, evitando latência excessiva e falhas de escape de blocos de código em modelos de raciocínio.
+   - O `AiRequestService` respeita o `ResponseFormat` informado pelo chamador: aplica `CleanJsonFences` apenas quando `ResponseFormat.Type == "json_object"` (como na criação de roadmaps) e `CleanMarkdownResponse` (removendo eventual `<think>...</think>` e cercas externas ```` ```markdown ````, preservando blocos de código internos) para respostas em texto/Markdown puro.
+   - Sanitiza todos os campos de entrada removendo quebras de linha e limitando o comprimento a 500 caracteres (`MaxInputFieldLength = 500`), além de proibir HTML bruto executável (como `<script>`) no Markdown gerado.
+3. **Prevenção de Over-Fetching nas Listagens de Roadmaps:** `RoadmapService.GetRoadmapByIdAsync` e `GetUserRoadmapsAsync` utilizam projeção explícita `AsNoTracking().Select(...)`, calculando apenas `HasGeneratedContent = !string.IsNullOrEmpty(l.GeneratedContent)` no banco e evitando trafegar grandes textos Markdown ao listar trilhas.
+4. **Escrita Direcionada Sem Tracking:** Durante a chamada externa à IA não há entidade rastreada em memória (`AsNoTracking()`); após validar o retorno, apenas a coluna `GeneratedContent` é atualizada via `ExecuteUpdateAsync`.
+
+### 3.4. Pré-geração em Segundo Plano (*Sliding Window Prefetch* + *Single-Flight*)
+
+Para eliminar o tempo de espera do aluno ao avançar entre aulas sem gerar o roadmap inteiro de uma só vez, a API implementa um pipeline assíncrono em segundo plano baseado em **Sliding Window Prefetch**, **Single-Flight** e `BackgroundService`:
+
+```mermaid
+flowchart LR
+    T1["RoadmapService.CreateRoadmapAsync<br/>(enfileira InitialLessonsCount aulas)"] --> Q
+    T2["LessonContentService (ao abrir aula)<br/>(enfileira LookaheadCount próximas aulas)"] --> Q
+    T3["RoadmapService.CompleteTopicAsync<br/>(enfileira LookaheadCount do próximo tópico)"] --> Q
+
+    Q["LessonPrefetchQueue (Singleton)<br/>Channel.CreateBounded + DropWrite<br/>Deduplicação por lessonId"] --> W["LessonPrefetchBackgroundService<br/>SemaphoreSlim(MaxConcurrentJobs) + Cooldown (60s)<br/>Escopo isolado + Retry transitório"]
+    W -->|PrefetchLessonContentAsync<br/>sem cascata recursiva| C["LessonGenerationCoordinator (Singleton)<br/>Single-Flight por lessonId<br/>AsyncServiceScope isolado"]
+    U["Requisição HTTP simultânea<br/>(LessonV1Controller)"] -->|GetOrGenerateLessonContentAsync| C
+    C --> AI["IAiRequestService (OpenRouter)<br/>Máx. 1 chamada simultânea por lessonId"]
+    AI --> DB[("PostgreSQL<br/>ExecuteUpdateAsync(GeneratedContent)")]
+```
+
+#### Componentes e Garantias de Concorrência:
+1. **`LessonPrefetchQueue` (`ILessonPrefetchQueue`, Singleton):**
+   - Usa `Channel.CreateBounded<LessonGenerationJob>` com `FullMode = BoundedChannelFullMode.DropWrite` (*backpressure* seguro: se a fila atingir `QueueCapacity`, novos jobs são descartados mantendo o fallback sob demanda via HTTP).
+   - Mantém um `ConcurrentDictionary<int, byte>` para deduplicação de `lessonId` enquanto o job estiver pendente ou em processamento (`MarkCompleted` libera a chave ao final).
+2. **`LessonGenerationCoordinator` (`ILessonGenerationCoordinator`, Singleton — Single-Flight):**
+   - Mantém `ConcurrentDictionary<int, Lazy<Task<...>>>` por `lessonId` (`LazyThreadSafetyMode.ExecutionAndPublication`), garantindo **no máximo 1 chamada simultânea à IA por aula** mesmo quando o aluno abre uma aula que o worker já está gerando.
+   - Executa a geração dentro de um `AsyncServiceScope` próprio (`IServiceScopeFactory.CreateAsyncScope`) vinculado ao `ApplicationStopping`, evitando `ObjectDisposedException` caso a requisição HTTP original seja cancelada enquanto outro consumidor aguarda o mesmo resultado.
+   - A validação de propriedade BOLA/IDOR (`OwnerUserId == userId`) ocorre sempre **antes** de entrar no Single-Flight.
+3. **`LessonPrefetchBackgroundService` (`BackgroundService`):**
+   - Controla o paralelismo com `SemaphoreSlim(MaxConcurrentJobs)` e cria um `IServiceScope` isolado por job.
+   - Aplica **cooldown entre chamadas reais à IA** (`_nextAllowedAiCallUtc` protegido por `_cooldownGate` via `WaitForCooldownAsync` / `ScheduleNextAiCallCooldown`): após cada chamada que efetivamente consulta a IA (`fromCache == false`) ou falha, agenda intervalo mínimo de `DelayBetweenJobsSeconds` (padrão `60s`). Jobs servidos do cache (`fromCache == true`) não consomem cooldown, e se o intervalo já tiver decorrido, o próximo job executa imediatamente.
+   - Invoca `ILessonContentService.PrefetchLessonContentAsync` (`triggerLookaheadPrefetch: false`) para evitar efeito cascata recursivo.
+   - Reexecuta até `MaxRetries` vezes com espera progressiva (`RetryDelaySeconds * tentativa`) **somente** para erros transitórios (limite de taxa 429, timeout ou erro de rede/conexão).
+   - Suporta *graceful shutdown* aguardando as tarefas em andamento finalizarem ao encerrar a aplicação.
+
+#### Configuração (`LessonPrefetchSettings` — seção `"LessonPrefetch"` em `appsettings.json`):
+
+| Chave | Padrão | Descrição |
+| :--- | :---: | :--- |
+| `Enabled` | `true` | Liga ou desliga o enfileiramento e o worker em segundo plano. |
+| `InitialLessonsCount` | `1` | Quantidade de aulas iniciais pré-geradas logo após criar um roadmap (padrão conservador para evitar disputa em modelos gratuitos/auto-hospedados). |
+| `LookaheadCount` | `1` | Quantidade de próximas aulas sem conteúdo enfileiradas ao abrir uma aula ou concluir um tópico. |
+| `MaxConcurrentJobs` | `1` | Número máximo de jobs de pré-geração executados em paralelo (`SemaphoreSlim`, padrão `1` para evitar contenção no provedor de IA). |
+| `QueueCapacity` | `200` | Capacidade máxima da fila bounded em memória (descarta com `DropWrite` se cheia). |
+| `MaxRetries` | `1` | Número máximo de retentativas em erros transitórios (429, timeout, rede). |
+| `RetryDelaySeconds` | `5` | Intervalo base em segundos para backoff linear entre retentativas. |
+| `DelayBetweenJobsSeconds` | `60` | Intervalo mínimo (cooldown) em segundos entre chamadas reais à IA no worker (mínimo `0`; não consumido quando `fromCache == true`). |
 
 ---
 
-## 4. Resolução Híbrida de Identidade do Usuário
+## 4. Resolução de Identidade do Usuário
 
-O método privado `TryResolveUserId` em `RoadmapV1Controller` suporta múltiplos canais de identificação para flexibilidade entre ambientes de teste, desenvolvimento e produção:
+A leitura padronizada das claims de autenticação JWT é centralizada no extension method `ClaimsPrincipalExtensions.TryGetAuthenticatedUserId` (`Extensions/ClaimsPrincipalExtensions.cs`), reutilizado por `AuthV1Controller`, `RoadmapV1Controller` e `LessonV1Controller`:
+
+* **Rotas Protegidas (`[Authorize]` — `User.TryGetAuthenticatedUserId`):** Utilizado em todos os endpoints de `LessonV1Controller` (`GET /api/v1/lessons/{lessonId}/content` e `POST /api/v1/lessons/{lessonId}/content/regenerate`), em `POST /api/v1/roadmaps/topics/{id}/complete` e nas rotas autenticadas de `AuthV1Controller`. Exige autenticação Bearer e extrai o `userId` **exclusivamente** das claims `ClaimTypes.NameIdentifier` ou `sub` do JWT (retornando `401 Unauthorized` caso ausente).
+* **Rotas de Criação/Consulta de Roadmaps (`RoadmapV1Controller.TryResolveUserId`):** Suporta múltiplos canais de identificação (incluindo `User.TryGetAuthenticatedUserId` como etapa intermediária) para flexibilidade entre ambientes de teste, desenvolvimento e produção:
 
 ```mermaid
 graph TD

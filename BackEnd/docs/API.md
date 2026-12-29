@@ -229,10 +229,12 @@ Envia mensagens estruturadas ao modelo de IA configurado (OpenRouter) com timeou
 O módulo de roadmaps orquestra a geração de trilhas didáticas via IA e as persiste atomicamente no banco PostgreSQL (`UserTechProfiles`, `RoadmapTopics` e `RoadmapLessons`).
 
 ### 4.1. Resolução da Identidade do Usuário
-Os endpoints de roadmaps identificam o usuário através do método de resolução hierárquica:
+Os endpoints de criação, busca e listagem de roadmaps identificam o usuário através da resolução hierárquica (`TryResolveUserId`):
 1. Parâmetro de Query: `?userId=123` (caso informado explicitamente).
 2. Claims do JWT: `ClaimTypes.NameIdentifier` ou `sub` no cabeçalho `Authorization: Bearer <token>`.
 3. Cabeçalho Customizado: `X-User-Id: 123`.
+
+> **Atenção (Endpoints Protegidos com `[Authorize]`):** Rotas autenticadas como `POST /api/v1/roadmaps/topics/{id}/complete` e os endpoints de aulas (`/api/v1/lessons/...`) exigem token Bearer válido e extraem o `userId` **exclusivamente** das claims do JWT via `User.TryGetAuthenticatedUserId(...)` (`Extensions/ClaimsPrincipalExtensions.cs`), ignorando query params ou headers customizados.
 
 ---
 
@@ -272,13 +274,17 @@ Invoca o mentor de IA com base nas escolhas técnicas do desenvolvedor, valida a
             "lessons": [
               {
                 "idLesson": 1,
+                "roadmapTopicId": 1,
                 "subject": "Controllers e Roteamento",
-                "explanationOfTheSubject": "Entenda como configurar rotas com atributos e receber DTOs tipados."
+                "explanationOfTheSubject": "Entenda como configurar rotas com atributos e receber DTOs tipados.",
+                "hasGeneratedContent": false
               },
               {
                 "idLesson": 2,
+                "roadmapTopicId": 1,
                 "subject": "Injeção de Dependência",
-                "explanationOfTheSubject": "Aprenda as diferenças entre AddTransient, AddScoped e AddSingleton."
+                "explanationOfTheSubject": "Aprenda as diferenças entre AddTransient, AddScoped e AddSingleton.",
+                "hasGeneratedContent": false
               }
             ]
           }
@@ -299,6 +305,8 @@ Invoca o mentor de IA com base nas escolhas técnicas do desenvolvedor, valida a
 
 ### 4.3. Buscar Roadmap por ID
 Retorna a árvore completa de tópicos e lições de um roadmap específico pertencente ao usuário.
+
+> **Otimização SQL:** A consulta utiliza projeção explícita (`AsNoTracking().Select(...)`) para retornar apenas o indicador booleano `hasGeneratedContent` em cada lição, evitando trafegar o texto Markdown completo (`GeneratedContent`) na listagem da trilha.
 
 * **Método / Rota:** `GET /api/v1/roadmaps/{id}`
 * **Parâmetros de Rota:** `id` (inteiro) — ID do Roadmap (`RoadmapId`).
@@ -330,7 +338,7 @@ Retorna a árvore completa de tópicos e lições de um roadmap específico pert
 ---
 
 ### 4.4. Listar Todos os Roadmaps do Usuário Atual
-Retorna todas as trilhas cadastradas para o usuário autenticado.
+Retorna todas as trilhas cadastradas para o usuário autenticado. Assim como na consulta por ID, utiliza projeção explícita `AsNoTracking().Select(...)` para expor apenas `hasGeneratedContent` sem carregar o conteúdo Markdown integral das lições.
 
 * **Método / Rota:** `GET /api/v1/roadmaps`
 * **Query Params Opcionais:** `?userId={id}`
@@ -369,3 +377,95 @@ Endpoint alternativo para recuperação de trilhas via rota explícita.
     }
     ```
   * `400 Bad Request` — Identificador de usuário menor ou igual a zero.
+
+---
+
+## 5. Aulas e Conteúdo Didático (`/api/v1/lessons`)
+
+O controlador dedicado `LessonV1Controller` possui `[Authorize]` no nível da classe — **todos os endpoints exigem token Bearer JWT válido** (`Authorization: Bearer <access_token>`). A identidade do usuário é extraída exclusivamente das claims JWT (`User.TryGetAuthenticatedUserId(...)`) e validada contra o proprietário da trilha (proteção contra BOLA/IDOR).
+
+---
+
+### 5.1. Obter ou Gerar Conteúdo Detalhado da Aula (Cache-Aside)
+Retorna o conteúdo didático aprofundado de uma aula em **Markdown puro** (pt-BR) utilizando a estratégia **Cache-Aside**: se a aula já possuir `GeneratedContent` salvo no PostgreSQL, devolve imediatamente do cache (`fromCache: true`); caso contrário, gera sob demanda via IA (`LessonContentPrompt` + `IAiRequestService`), persiste a coluna `GeneratedContent` via `ExecuteUpdateAsync` e retorna com `fromCache: false`.
+
+* **Método / Rota:** `GET /api/v1/lessons/{lessonId}/content`
+* **Autenticação:** **Obrigatória** (`[Authorize]` — Bearer JWT).
+* **Parâmetros de Rota:**
+  * `lessonId` (inteiro > 0) — Identificador único da lição (`IdLesson`).
+* **Respostas (`LessonContentResponseV1Dto`):**
+  * `200 OK` — Conteúdo retornado do cache (`fromCache: true`) ou recém-gerado (`fromCache: false`):
+    ```json
+    {
+      "sucesso": true,
+      "mensagem": "Conteúdo da aula carregado com sucesso.",
+      "dados": {
+        "idLesson": 1,
+        "roadmapTopicId": 1,
+        "subject": "Controllers e Roteamento",
+        "explanationOfTheSubject": "Entenda como configurar rotas com atributos e receber DTOs tipados.",
+        "generatedContent": "# Controllers e Roteamento\n\n## Visão Geral\n...",
+        "fromCache": true
+      }
+    }
+    ```
+    *(Quando gerado sob demanda pela primeira vez, `mensagem` é `"Conteúdo da aula gerado e salvo com sucesso."` e `fromCache` é `false`.)*
+
+---
+
+### 5.2. Regenerar Conteúdo da Aula via IA
+Força uma nova geração do conteúdo didático em **Markdown puro** (pt-BR) junto ao provedor de IA (`forceRegenerate = true`), ignorando o cache existente e sobrescrevendo a coluna `GeneratedContent` no PostgreSQL.
+
+* **Método / Rota:** `POST /api/v1/lessons/{lessonId}/content/regenerate`
+* **Autenticação:** **Obrigatória** (`[Authorize]` — Bearer JWT).
+* **Parâmetros de Rota:**
+  * `lessonId` (inteiro > 0) — Identificador único da lição (`IdLesson`).
+* **Corpo da Requisição:** Vazio.
+* **Respostas (`LessonContentResponseV1Dto`):**
+  * `200 OK` — Novo conteúdo gerado e salvo com sucesso:
+    ```json
+    {
+      "sucesso": true,
+      "mensagem": "Conteúdo da aula gerado e salvo com sucesso.",
+      "dados": {
+        "idLesson": 1,
+        "roadmapTopicId": 1,
+        "subject": "Controllers e Roteamento",
+        "explanationOfTheSubject": "Entenda como configurar rotas com atributos e receber DTOs tipados.",
+        "generatedContent": "# Controllers e Roteamento\n\n## Visão Geral\n...",
+        "fromCache": false
+      }
+    }
+    ```
+
+---
+
+### 5.3. Códigos de Erro Comuns (`/api/v1/lessons`)
+Ambos os endpoints de `LessonV1Controller` aplicam o mesmo mapeamento de erros:
+
+* `400 Bad Request` — `lessonId <= 0` (`"Identificador da aula inválido."`), conteúdo Markdown vazio retornado pela IA ou erro não transitório na geração/persistência.
+* `401 Unauthorized` — Token JWT ausente/inválido ou sem claim de identificação:
+  ```json
+  {
+    "sucesso": false,
+    "mensagem": "Usuário não autenticado.",
+    "dados": null
+  }
+  ```
+* `403 Forbidden` — Proteção BOLA/IDOR quando a aula pertence a outro usuário:
+  ```json
+  {
+    "sucesso": false,
+    "mensagem": "Acesso negado: a aula não pertence ao usuário autenticado.",
+    "dados": null
+  }
+  ```
+* `404 Not Found` — Aula não localizada no banco:
+  ```json
+  {
+    "sucesso": false,
+    "mensagem": "Aula não encontrada.",
+    "dados": null
+  }
+  ```
+* `503 Service Unavailable` — Provedor de IA temporariamente indisponível, erro de conexão ou timeout na chamada externa.

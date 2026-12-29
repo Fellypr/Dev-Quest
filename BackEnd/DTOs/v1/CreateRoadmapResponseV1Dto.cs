@@ -31,5 +31,6 @@ namespace BackEnd.DTOs.v1
         public int RoadmapTopicId { get; set; }
         public string Subject { get; set; } = string.Empty;
         public string ExplanationOfTheSubject { get; set; } = string.Empty;
+        public bool HasGeneratedContent { get; set; }
     }
 }

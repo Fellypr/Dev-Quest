@@ -40,13 +40,15 @@ Para facilitar a navegação e a manutenção contínua, a documentação está 
 BackEnd/
 ├── Configuration/               # Classes de configuração tipadas (Options Pattern)
 │   ├── JwtSettings.cs           # Parâmetros de JWT e tempos de expiração
-│   └── OpenRouterSettings.cs    # Configurações do provedor de IA (URL, Modelo, Chave, Timeout)
+│   ├── OpenRouterSettings.cs    # Configurações do provedor de IA (URL, Modelo, Chave, Timeout)
+│   └── LessonPrefetchSettings.cs# Parâmetros da pré-geração em segundo plano (Sliding Window / Retries)
 │
 ├── Controller/                  # Camada de apresentação e roteamento HTTP
 │   └── v1/
 │       ├── AuthV1Controller.cs     # Endpoints: register, login, refresh e logout
 │       ├── AiV1Controller.cs       # Endpoint de chat completion com a IA
-│       └── RoadmapV1Controller.cs  # Endpoints: geração, busca e listagem de roadmaps
+│       ├── RoadmapV1Controller.cs  # Endpoints: geração, busca, listagem de roadmaps e conclusão de tópicos
+│       └── LessonV1Controller.cs   # Endpoints [Authorize]: obtenção (cache) e regeneração de aulas em Markdown
 │
 ├── Data/                        # Persistência e contexto do EF Core
 │   └── AppDbContext.cs          # Mapeamento das tabelas e regras de DeleteBehavior.Cascade
@@ -59,13 +61,20 @@ BackEnd/
 │       ├── AiCompletionResponseV1Dto.cs # DTO de leitura de resposta do provedor de IA
 │       ├── AiRoadmapOutputDto.cs        # Contrato de saída esperado do JSON da IA
 │       ├── CreateRoadmapRequestV1Dto.cs # DTO de entrada para criação de roadmap
-│       └── CreateRoadmapResponseV1Dto.cs# DTO completo com IDs persistidos e progresso
+│       ├── CreateRoadmapResponseV1Dto.cs# DTO completo com IDs persistidos, progresso e HasGeneratedContent
+│       └── LessonContentV1Dto.cs        # DTO de resposta da aula em Markdown (LessonContentResponseV1Dto)
+│
+├── Extensions/                  # Métodos de extensão reutilizáveis
+│   └── ClaimsPrincipalExtensions.cs # Extração padronizada do userId a partir das claims JWT
 │
 ├── Interfaces/                  # Contratos de abstração para injeção de dependência
 │   ├── IAuthService.cs          # Contrato de registro, login, refresh e logout
 │   ├── IJwtService.cs           # Emissão de AccessToken, RefreshToken e Hash SHA-256
 │   ├── IAiRequestService.cs     # Comunicação com a API de IA
-│   └── IRoadmapService.cs       # Orquestração da geração e persistência de roadmaps
+│   ├── IRoadmapService.cs       # Orquestração da geração e persistência de roadmaps
+│   ├── ILessonContentService.cs # Orquestração Cache-Aside e prefetch para geração de aulas em Markdown
+│   ├── ILessonPrefetchQueue.cs  # Fila bounded com deduplicação para pré-geração de aulas
+│   └── ILessonGenerationCoordinator.cs # Coordenador Single-Flight por lessonId
 │
 ├── Middlewares/                 # Interceptadores do pipeline HTTP
 │   └── ExceptionMiddleware.cs   # Captura global de exceções e padronização de erro 500
@@ -73,6 +82,8 @@ BackEnd/
 ├── Migrations/                  # Histórico de migrações do banco (EF Core)
 │   ├── 20261023125354_AddRefreshTokenTable.cs
 │   ├── 20261120182825_RenameTokenToTokenHashInRefreshToken.cs
+│   ├── 20261124194738_AddReplacementHistoryAndIpToRefreshToken.cs
+│   ├── 20261222201427_AddGeneratedContentToRoadmapLessons.cs
 │   └── AppDbContextModelSnapshot.cs
 │
 ├── Models/                      # Entidades de domínio mapeadas para o PostgreSQL
@@ -83,13 +94,18 @@ BackEnd/
 │   └── RoadmapLessons.cs        # Tabela RoadmapLessons (conteúdo teórico e didático)
 │
 ├── Prompts/                     # Engenharia de prompts e guardrails pedagógicos
-│   └── RoadmapPrompt.cs         # System prompts, guardrails anti-injection e construtor de mensagens
+│   ├── RoadmapPrompt.cs         # System prompts, guardrails anti-injection e construtor de mensagens
+│   └── LessonContentPrompt.cs   # Prompt dedicado para aulas detalhadas em Markdown puro (pt-BR)
 │
-├── Services/                    # Regras de negócio e integrações externas
+├── Services/                    # Regras de negócio, workers e integrações externas
 │   ├── AuthService.cs           # Lógica de login, hash de senha e rotação de sessão
 │   ├── JwtService.cs            # Assinatura de JWT e geração de hash SHA-256
 │   ├── AiRequestService.cs      # Cliente HTTP seguro com logs e tratamento de IA
-│   └── RoadmapService.cs        # Validação, chamada de IA e transação atômica no banco
+│   ├── RoadmapService.cs        # Validação, chamada de IA, projeções SQL otimizadas, transação e prefetch
+│   ├── LessonContentService.cs  # Geração sob demanda de aulas (Cache-Aside, BOLA/IDOR, Single-Flight e lookahead)
+│   ├── LessonPrefetchQueue.cs   # Fila em memória (Channel bounded + DropWrite + deduplicação)
+│   ├── LessonGenerationCoordinator.cs  # Coordenador Single-Flight em AsyncServiceScope isolado
+│   └── LessonPrefetchBackgroundService.cs # BackgroundService com SemaphoreSlim, cooldown (60s), retry e graceful shutdown
 │
 ├── docs/                        # Documentação técnica complementar
 │   ├── API.md                   # Catálogo completo de endpoints e exemplos JSON
@@ -131,6 +147,16 @@ As configurações da aplicação residem nos arquivos `appsettings.json` ou `ap
     "BaseUrl": "http://147.15.108.122:20128/v1/chat/completions",
     "DefaultModel": "devQuest",
     "TimeoutSeconds": 60
+  },
+  "LessonPrefetch": {
+    "Enabled": true,
+    "InitialLessonsCount": 1,
+    "LookaheadCount": 1,
+    "MaxConcurrentJobs": 1,
+    "QueueCapacity": 200,
+    "MaxRetries": 1,
+    "RetryDelaySeconds": 5,
+    "DelayBetweenJobsSeconds": 60
   },
   "AllowedHosts": "*"
 }
@@ -214,6 +240,8 @@ Para contratos completos, corpos de requisição e respostas detalhadas, consult
 | **Roadmaps** | `GET` | `/api/v1/roadmaps/{id}` | Busca de roadmap detalhado por identificador |
 | **Roadmaps** | `GET` | `/api/v1/roadmaps` | Listagem de todos os roadmaps do usuário |
 | **Roadmaps** | `GET` | `/api/v1/roadmaps/user/{userId}` | Listagem de roadmaps por rota de usuário |
+| **Aulas** | `GET` | `/api/v1/lessons/{lessonId}/content` | `[Authorize]` Obtém (cache) ou gera conteúdo detalhado da aula em Markdown puro |
+| **Aulas** | `POST` | `/api/v1/lessons/{lessonId}/content/regenerate` | `[Authorize]` Força nova geração do conteúdo da aula via IA e sobrescreve o cache |
 
 ---
 
@@ -243,6 +271,8 @@ Para contratos completos, corpos de requisição e respostas detalhadas, consult
 - [x] Rastreamento de IP (`CreatedByIp`, `RevokedByIp`) e histórico de linhagem (`ReplacedByTokenHash`) (SCRUM-13).
 - [x] Detecção de ataque de reuso (Replay Attack) com revogação em família de todas as sessões ativas (SCRUM-14 / RFC 6819).
 - [x] Módulo completo de Roadmaps com integração pedagógica à IA e persistência no PostgreSQL.
+- [x] Geração sob demanda de conteúdo de aulas em Markdown puro com padrão Cache-Aside, proteção BOLA/IDOR (`[Authorize]`) e projeções SQL otimizadas.
+- [x] Pré-geração de aulas em segundo plano (*Sliding Window Prefetch*, fila bounded com deduplicação, *Single-Flight* e `BackgroundService` com retry transitório).
 - [x] CORS configurado com suporte a Cookies HttpOnly (`AllowCredentials`).
 - [x] Middleware global para tratamento uniforme de exceções (500).
 - [x] Containerização com Docker e Multi-Stage Build otimizado.

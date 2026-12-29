@@ -12,6 +12,7 @@ namespace BackEnd.Models
         public int RoadmapTopicId { get; set; }
         public string Subject { get; set; }
         public string ExplanationOfTheSubject { get; set; }
+        public string GeneratedContent {get; set;} = string.Empty;
         public RoadmapTopics RoadmapTopics { get; set; }
     }
 }

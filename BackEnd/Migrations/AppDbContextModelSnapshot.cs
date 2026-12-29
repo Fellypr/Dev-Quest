@@ -73,6 +73,9 @@ namespace BackEnd.Migrations
                     b.Property<string>("ExplanationOfTheSubject")
                         .HasColumnType("text");
 
+                    b.Property<string>("GeneratedContent")
+                        .HasColumnType("text");
+
                     b.Property<int>("RoadmapTopicId")
                         .HasColumnType("integer");
 
