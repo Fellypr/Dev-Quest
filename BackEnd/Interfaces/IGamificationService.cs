@@ -12,4 +12,5 @@ public interface IGamificationService
     XpBudgetDto? CalculateRoadmapXpBudgetByLevel(string? experienceLevel);
     InitialLevelPlacementDto? ResolveInitialLevelPlacement(string? experienceLevel);
     List<AiTopicOutputDto> NormalizeTopicsXpToBudget(List<AiTopicOutputDto> topics, int minXpBudget, int maxXpBudget);
+    string NormalizeSpecialtyKey(string? specialty);
 }

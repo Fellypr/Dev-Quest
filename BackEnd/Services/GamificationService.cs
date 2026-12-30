@@ -163,6 +163,43 @@ public class GamificationService : IGamificationService
         return topics;
     }
 
+    public string NormalizeSpecialtyKey(string? specialty)
+    {
+        if (string.IsNullOrWhiteSpace(specialty))
+        {
+            return string.Empty;
+        }
+
+        var trimmed = specialty.Trim();
+        var decomposed = trimmed.Normalize(NormalizationForm.FormD);
+        var builder = new StringBuilder(decomposed.Length);
+        bool previousWasWhitespace = false;
+
+        foreach (var ch in decomposed)
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(ch) == UnicodeCategory.NonSpacingMark)
+            {
+                continue;
+            }
+
+            if (char.IsWhiteSpace(ch))
+            {
+                if (!previousWasWhitespace)
+                {
+                    builder.Append(' ');
+                    previousWasWhitespace = true;
+                }
+            }
+            else
+            {
+                builder.Append(ch);
+                previousWasWhitespace = false;
+            }
+        }
+
+        return builder.ToString().Normalize(NormalizationForm.FormC).ToLowerInvariant();
+    }
+
     private static XpBudgetDto ToXpBudgetDto(LevelTier tier) =>
         new(
             tier.LevelNumber,

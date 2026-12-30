@@ -15,6 +15,11 @@ namespace BackEnd.Models
         public int IdUser { get; set; }
         public Users User { get; set; }
 
+        public int? SpecialtyProgressId { get; set; }
+
+        [ForeignKey("SpecialtyProgressId")]
+        public UserSpecialtyProgress SpecialtyProgress { get; set; }
+
         public ICollection<RoadmapTopics> RoadmapTopics { get; set; }
     }
 }

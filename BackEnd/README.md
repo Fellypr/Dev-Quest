@@ -62,6 +62,7 @@ BackEnd/
 │       ├── AiRoadmapOutputDto.cs        # Contrato de saída esperado do JSON da IA
 │       ├── CreateRoadmapRequestV1Dto.cs # DTO de entrada para criação de roadmap
 │       ├── CreateRoadmapResponseV1Dto.cs# DTO completo com IDs persistidos, progresso e HasGeneratedContent
+│       ├── CompleteTopicResponseV1Dto.cs# DTO de conclusão de tópico (Specialty, XP da especialidade e GlobalTotalXp)
 │       └── LessonContentV1Dto.cs        # DTO de resposta da aula em Markdown (LessonContentResponseV1Dto)
 │
 ├── Extensions/                  # Métodos de extensão reutilizáveis
@@ -71,7 +72,8 @@ BackEnd/
 │   ├── IAuthService.cs          # Contrato de registro, login, refresh e logout
 │   ├── IJwtService.cs           # Emissão de AccessToken, RefreshToken e Hash SHA-256
 │   ├── IAiRequestService.cs     # Comunicação com a API de IA
-│   ├── IRoadmapService.cs       # Orquestração da geração e persistência de roadmaps
+│   ├── IRoadmapService.cs       # Orquestração da geração, consulta e conclusão de tópicos de roadmaps
+│   ├── IGamificationService.cs  # Cálculo de tiers, orçamentos de XP e normalização de especialidade
 │   ├── ILessonContentService.cs # Orquestração Cache-Aside e prefetch para geração de aulas em Markdown
 │   ├── ILessonPrefetchQueue.cs  # Fila bounded com deduplicação para pré-geração de aulas
 │   └── ILessonGenerationCoordinator.cs # Coordenador Single-Flight por lessonId
@@ -83,15 +85,20 @@ BackEnd/
 │   ├── 20261023125354_AddRefreshTokenTable.cs
 │   ├── 20261120182825_RenameTokenToTokenHashInRefreshToken.cs
 │   ├── 20261124194738_AddReplacementHistoryAndIpToRefreshToken.cs
+│   ├── 20261202135216_AddUserXpAndTransactions.cs
+│   ├── 20261202173936_RemoveLegacyLevelFromUsers.cs
 │   ├── 20261222201427_AddGeneratedContentToRoadmapLessons.cs
+│   ├── 20261230223243_AddUserSpecialtyProgress.cs
 │   └── AppDbContextModelSnapshot.cs
 │
 ├── Models/                      # Entidades de domínio mapeadas para o PostgreSQL
-│   ├── User.cs                  # Tabela AppUsers
+│   ├── User.cs                  # Tabela AppUsers (credenciais e XP/nível global)
+│   ├── UserSpecialtyProgress.cs # Tabela UserSpecialtyProgresses (XP e rank por especialidade)
+│   ├── UserXpTransaction.cs     # Tabela UserXpTransactions (auditoria e idempotência de XP por tópico)
 │   ├── RefreshToken.cs          # Tabela RefreshTokens (armazena TokenHash)
-│   ├── UserTechProfile.cs       # Tabela UserTechProfiles (trilhas do usuário)
+│   ├── UserTechProfile.cs       # Tabela UserTechProfiles (trilhas vinculadas a SpecialtyProgress)
 │   ├── RoadmapTopics.cs         # Tabela RoadmapTopics (módulos e desafios gamificados)
-│   └── RoadmapLessons.cs        # Tabela RoadmapLessons (conteúdo teórico e didático)
+│   └── RoadmapLessons.cs        # Tabela RoadmapLessons (conteúdo teórico e Markdown gerado)
 │
 ├── Prompts/                     # Engenharia de prompts e guardrails pedagógicos
 │   ├── RoadmapPrompt.cs         # System prompts, guardrails anti-injection e construtor de mensagens
@@ -101,7 +108,8 @@ BackEnd/
 │   ├── AuthService.cs           # Lógica de login, hash de senha e rotação de sessão
 │   ├── JwtService.cs            # Assinatura de JWT e geração de hash SHA-256
 │   ├── AiRequestService.cs      # Cliente HTTP seguro com logs e tratamento de IA
-│   ├── RoadmapService.cs        # Validação, chamada de IA, projeções SQL otimizadas, transação e prefetch
+│   ├── RoadmapService.cs        # Validação, chamada de IA, projeções SQL otimizadas, XP por especialidade e prefetch
+│   ├── GamificationService.cs   # Regras de tiers (12 níveis), orçamento de XP e normalização de especialidade
 │   ├── LessonContentService.cs  # Geração sob demanda de aulas (Cache-Aside, BOLA/IDOR, Single-Flight e lookahead)
 │   ├── LessonPrefetchQueue.cs   # Fila em memória (Channel bounded + DropWrite + deduplicação)
 │   ├── LessonGenerationCoordinator.cs  # Coordenador Single-Flight em AsyncServiceScope isolado
@@ -235,11 +243,13 @@ Para contratos completos, corpos de requisição e respostas detalhadas, consult
 | **Auth** | `POST` | `/api/v1/auth/login` | Login via e-mail ou username com emissão de sessão |
 | **Auth** | `POST` | `/api/v1/auth/refresh` | Renovação silenciosa com Rotação OWASP, linhagem de IP e defesa contra Replay Attack |
 | **Auth** | `POST` | `/api/v1/auth/logout` | Revogação de sessão e limpeza do cookie |
+| **Auth** | `GET` | `/api/v1/auth/me` | `[Authorize]` Perfil do usuário autenticado com XP global e lista de ranks por especialidade |
 | **IA** | `POST` | `/api/v1/ai/completion` | Chat completion resiliente com telemetria via OpenRouter |
-| **Roadmaps** | `POST` | `/api/v1/roadmaps` | Geração com IA e persistência atômica da trilha no banco |
+| **Roadmaps** | `POST` | `/api/v1/roadmaps` | Geração com IA, onboarding por especialidade e persistência atômica da trilha |
 | **Roadmaps** | `GET` | `/api/v1/roadmaps/{id}` | Busca de roadmap detalhado por identificador |
 | **Roadmaps** | `GET` | `/api/v1/roadmaps` | Listagem de todos os roadmaps do usuário |
 | **Roadmaps** | `GET` | `/api/v1/roadmaps/user/{userId}` | Listagem de roadmaps por rota de usuário |
+| **Roadmaps** | `POST` | `/api/v1/roadmaps/topics/{id}/complete` | `[Authorize]` Conclui tópico com idempotência e credita XP na especialidade e global |
 | **Aulas** | `GET` | `/api/v1/lessons/{lessonId}/content` | `[Authorize]` Obtém (cache) ou gera conteúdo detalhado da aula em Markdown puro |
 | **Aulas** | `POST` | `/api/v1/lessons/{lessonId}/content/regenerate` | `[Authorize]` Força nova geração do conteúdo da aula via IA e sobrescreve o cache |
 
@@ -273,6 +283,7 @@ Para contratos completos, corpos de requisição e respostas detalhadas, consult
 - [x] Módulo completo de Roadmaps com integração pedagógica à IA e persistência no PostgreSQL.
 - [x] Geração sob demanda de conteúdo de aulas em Markdown puro com padrão Cache-Aside, proteção BOLA/IDOR (`[Authorize]`) e projeções SQL otimizadas.
 - [x] Pré-geração de aulas em segundo plano (*Sliding Window Prefetch*, fila bounded com deduplicação, *Single-Flight* e `BackgroundService` com retry transitório).
+- [x] Sistema de gamificação com XP e rank independentes por especialidade (`UserSpecialtyProgress`), transações idempotentes (`UserXpTransactions`) e calibração de aulas pelo nível da especialidade.
 - [x] CORS configurado com suporte a Cookies HttpOnly (`AllowCredentials`).
 - [x] Middleware global para tratamento uniforme de exceções (500).
 - [x] Containerização com Docker e Multi-Stage Build otimizado.

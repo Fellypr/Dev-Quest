@@ -214,6 +214,30 @@ namespace BackEnd.services
                 return ApiResponse<UserProfileV1Dto>.Erro("Usuário não encontrado.");
             }
 
+            var specialtyRows = await _context.UserSpecialtyProgresses
+                .AsNoTracking()
+                .Where(s => s.UserId == userId)
+                .OrderByDescending(s => s.TotalXp)
+                .ToListAsync(cancellationToken);
+
+            var specialties = specialtyRows.Select(s =>
+            {
+                bool isSpecialtyUninitialized = s.LevelNumber <= 0
+                    || string.IsNullOrWhiteSpace(s.LevelTitle)
+                    || string.Equals(s.LevelTitle.Trim(), GamificationService.NotInformedLevelTitle, StringComparison.OrdinalIgnoreCase);
+
+                return new SpecialtyProgressV1Dto
+                {
+                    Specialty = s.Specialty,
+                    TotalXp = s.TotalXp,
+                    LevelNumber = s.LevelNumber,
+                    LevelTitle = s.LevelTitle,
+                    NextLevelMinXp = isSpecialtyUninitialized
+                        ? null
+                        : _gamificationService.CalculateLevel(s.TotalXp).NextLevelMinXp
+                };
+            }).ToList();
+
             bool isNewUser = user.LevelNumber <= 0
                 || string.IsNullOrWhiteSpace(user.LevelTitle)
                 || string.Equals(user.LevelTitle.Trim(), GamificationService.NotInformedLevelTitle, StringComparison.OrdinalIgnoreCase);
@@ -227,7 +251,8 @@ namespace BackEnd.services
                     TotalXp = user.TotalXp,
                     LevelNumber = 0,
                     LevelTitle = GamificationService.NotInformedLevelTitle,
-                    NextLevelMinXp = null
+                    NextLevelMinXp = null,
+                    Specialties = specialties
                 };
 
                 return ApiResponse<UserProfileV1Dto>.Ok(newUserProfile, "Perfil carregado com sucesso.");
@@ -242,7 +267,8 @@ namespace BackEnd.services
                 TotalXp = user.TotalXp,
                 LevelNumber = user.LevelNumber,
                 LevelTitle = user.LevelTitle,
-                NextLevelMinXp = levelInfo.NextLevelMinXp
+                NextLevelMinXp = levelInfo.NextLevelMinXp,
+                Specialties = specialties
             };
 
             return ApiResponse<UserProfileV1Dto>.Ok(profile, "Perfil carregado com sucesso.");

@@ -10,6 +10,7 @@ namespace BackEnd.Data
         public DbSet<RoadmapLessons> RoadmapLessons {get;set;}
         public DbSet<RefreshToken> RefreshTokens {get;set;}
         public DbSet<UserXpTransaction> UserXpTransactions {get;set;}
+        public DbSet<UserSpecialtyProgress> UserSpecialtyProgresses { get; set; }
         public AppDbContext (DbContextOptions<AppDbContext> options) : base(options)
         {}
 
@@ -53,6 +54,28 @@ namespace BackEnd.Data
                 .WithMany()
                 .HasForeignKey(tx => tx.TopicId)
                 .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<UserSpecialtyProgress>()
+                .HasIndex(sp => new { sp.UserId, sp.SpecialtyKey })
+                .IsUnique();
+
+            modelBuilder.Entity<UserSpecialtyProgress>()
+                .HasOne(sp => sp.User)
+                .WithMany(u => u.SpecialtyProgresses)
+                .HasForeignKey(sp => sp.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<UserTechProfile>()
+                .HasOne(utp => utp.SpecialtyProgress)
+                .WithMany(sp => sp.Roadmaps)
+                .HasForeignKey(utp => utp.SpecialtyProgressId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            modelBuilder.Entity<UserXpTransaction>()
+                .HasOne(tx => tx.SpecialtyProgress)
+                .WithMany(sp => sp.XpTransactions)
+                .HasForeignKey(tx => tx.SpecialtyProgressId)
+                .OnDelete(DeleteBehavior.SetNull);
         }
     }
 };

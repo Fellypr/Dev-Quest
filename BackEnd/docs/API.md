@@ -181,6 +181,49 @@ Revoga o Refresh Token ativo no banco de dados e instrui o navegador a remover o
 
 ---
 
+### 2.5. Perfil e Progresso do Usuário Autenticado
+Retorna os dados do desenvolvedor autenticado, seu XP/nível global e a lista de progressos independentes por especialidade (`specialties`), ordenada por `totalXp` decrescente.
+
+* **Método / Rota:** `GET /api/v1/auth/me`
+* **Autenticação:** **Obrigatória** (`[Authorize]` — cabeçalho `Authorization: Bearer <access_token>`). O `userId` é extraído exclusivamente das claims JWT via `User.TryGetAuthenticatedUserId(...)`.
+* **Respostas (`UserProfileV1Dto`):**
+  * `200 OK` — Perfil carregado com sucesso:
+    ```json
+    {
+      "sucesso": true,
+      "mensagem": "Perfil carregado com sucesso.",
+      "dados": {
+        "userName": "joaosilva",
+        "email": "joao@exemplo.com",
+        "totalXp": 2650,
+        "levelNumber": 4,
+        "levelTitle": "Júnior III",
+        "nextLevelMinXp": 3000,
+        "specialties": [
+          {
+            "specialty": "Backend",
+            "totalXp": 2350,
+            "levelNumber": 4,
+            "levelTitle": "Júnior III",
+            "nextLevelMinXp": 3000
+          },
+          {
+            "specialty": "Frontend",
+            "totalXp": 300,
+            "levelNumber": 1,
+            "levelTitle": "Estagiário III",
+            "nextLevelMinXp": 500
+          }
+        ]
+      }
+    }
+    ```
+    *(Nota: quando o usuário ainda não inicializou nenhum nível, `levelNumber` é `0`, `levelTitle` é `"Não Informado"` e `nextLevelMinXp` é `null`.)*
+  * `401 Unauthorized` — Token JWT ausente/inválido ou claim de usuário ausente.
+  * `404 Not Found` — Usuário não encontrado no banco.
+
+---
+
 ## 3. Inteligência Artificial (`/api/v1/ai`)
 
 ---
@@ -239,7 +282,11 @@ Os endpoints de criação, busca e listagem de roadmaps identificam o usuário a
 ---
 
 ### 4.2. Criar Novo Roadmap Personalizado
-Invoca o mentor de IA com base nas escolhas técnicas do desenvolvedor, valida a árvore pedagógica e persiste o roadmap completo em transação atômica.
+Invoca o mentor de IA com base nas escolhas técnicas do desenvolvedor, valida a árvore pedagógica, normaliza o orçamento de XP por nível e persiste o roadmap completo em transação atômica, vinculando-o ao progresso da especialidade (`UserSpecialtyProgress`).
+
+> **Regra de Onboarding de Nível Inicial por Especialidade (`(userId, specialtyKey)`):**
+> * **Primeiro roadmap na especialidade** (ou especialidade ainda não inicializada): `experienceLevel` é obrigatório e deve ser um dos **4 níveis de entrada (Tier III)**: `"Estagiário III"`, `"Júnior III"`, `"Pleno III"` ou `"Sênior III"` (também são aceitos aliases sem acento/número como `Estagiario`, `Junior`, `Pleno`, `Senior`). Um registro em `UserSpecialtyProgresses` é criado com o XP inicial daquele tier.
+> * **Roadmaps subsequentes na mesma especialidade:** o nível efetivo (`experienceLevel`) e o orçamento de XP são calculados automaticamente a partir do `TotalXp` acumulado em `UserSpecialtyProgress`, ignorando o campo `experienceLevel` informado no payload.
 
 * **Método / Rota:** `POST /api/v1/roadmaps`
 * **Query Params Opcionais:** `?userId={id}`
@@ -249,7 +296,7 @@ Invoca o mentor de IA com base nas escolhas técnicas do desenvolvedor, valida a
     "specialty": "Backend",
     "stack": ".NET 10 / ASP.NET Core",
     "language": "C#",
-    "experienceLevel": "Junior"
+    "experienceLevel": "Júnior III"
   }
   ```
 * **Respostas:**
@@ -260,12 +307,17 @@ Invoca o mentor de IA com base nas escolhas técnicas do desenvolvedor, valida a
       "mensagem": "Roadmap gerado e salvo com sucesso.",
       "dados": {
         "roadmapId": 1,
+        "idUser": 10,
         "specialty": "Backend",
         "stack": ".NET 10 / ASP.NET Core",
         "language": "C#",
+        "experienceLevel": "Júnior III",
+        "totalXp": 625,
+        "percentProgress": 0,
         "topics": [
           {
             "idTopic": 1,
+            "roadmapId": 1,
             "title": "Fundamentos de Web APIs em .NET",
             "challenge": "Construir uma API REST com injeção de dependência e persistência EF Core.",
             "pointsXpTotal": 100,
@@ -292,7 +344,7 @@ Invoca o mentor de IA com base nas escolhas técnicas do desenvolvedor, valida a
       }
     }
     ```
-  * `400 Bad Request` — Usuário não informado, campos obrigatórios ausentes ou resposta da IA inválida:
+  * `400 Bad Request` — Usuário não informado, campos obrigatórios ausentes, nível inicial inválido para a especialidade ou resposta da IA inválida:
     ```json
     {
       "sucesso": false,
@@ -304,7 +356,7 @@ Invoca o mentor de IA com base nas escolhas técnicas do desenvolvedor, valida a
 ---
 
 ### 4.3. Buscar Roadmap por ID
-Retorna a árvore completa de tópicos e lições de um roadmap específico pertencente ao usuário.
+Retorna a árvore completa de tópicos e lições de um roadmap específico pertencente ao usuário. O campo `experienceLevel` prioriza o `LevelTitle` atual da especialidade (`UserSpecialtyProgress`), com fallback para o nível global do usuário.
 
 > **Otimização SQL:** A consulta utiliza projeção explícita (`AsNoTracking().Select(...)`) para retornar apenas o indicador booleano `hasGeneratedContent` em cada lição, evitando trafegar o texto Markdown completo (`GeneratedContent`) na listagem da trilha.
 
@@ -377,6 +429,41 @@ Endpoint alternativo para recuperação de trilhas via rota explícita.
     }
     ```
   * `400 Bad Request` — Identificador de usuário menor ou igual a zero.
+
+---
+
+### 4.6. Concluir Tópico e Creditar XP por Especialidade
+Marca o tópico como concluído (`IsCompleted = true`, `PercentProgress = 100`), credita o XP na especialidade do roadmap (`UserSpecialtyProgress`), atualiza o XP global em `Users`, grava a transação idempotente em `UserXpTransactions` e enfileira em background as próximas aulas do próximo tópico (*Sliding Window Prefetch*).
+
+* **Método / Rota:** `POST /api/v1/roadmaps/topics/{id}/complete`
+* **Autenticação:** **Obrigatória** (`[Authorize]` — cabeçalho `Authorization: Bearer <access_token>`). O `userId` é extraído exclusivamente das claims JWT (`User.TryGetAuthenticatedUserId(...)`) com validação de propriedade BOLA/IDOR.
+* **Parâmetros de Rota:**
+  * `id` (inteiro > 0) — Identificador do tópico (`IdTopic`).
+* **Corpo da Requisição:** Vazio.
+* **Idempotência:** Se o tópico já tiver sido concluído ou já existir transação `(UserId, TopicId)` em `UserXpTransactions`, retorna `200 OK` com `xpEarned: 0`, `leveledUp: false` e mensagem `"Tópico já concluído anteriormente."`.
+* **Respostas (`CompleteTopicResponseV1Dto`):**
+  * `200 OK` — Tópico concluído e XP creditado (os campos `totalXp`, `levelNumber`, `levelTitle` e `leveledUp` refletem o progresso da especialidade `specialty`, enquanto `globalTotalXp` reflete o XP global consolidado do usuário):
+    ```json
+    {
+      "sucesso": true,
+      "mensagem": "Tópico concluído com sucesso.",
+      "dados": {
+        "topicId": 1,
+        "specialty": "Backend",
+        "xpEarned": 150,
+        "totalXp": 2150,
+        "globalTotalXp": 2450,
+        "levelNumber": 4,
+        "levelTitle": "Júnior III",
+        "leveledUp": false,
+        "isCompleted": true
+      }
+    }
+    ```
+  * `400 Bad Request` — Identificador do tópico menor ou igual a zero (`"Identificador do tópico inválido."`).
+  * `401 Unauthorized` — Token JWT ausente ou inválido (`"Usuário não autenticado."`).
+  * `403 Forbidden` — Proteção BOLA/IDOR quando o tópico pertence a outro usuário (`"Acesso negado: o tópico não pertence ao usuário autenticado."`).
+  * `404 Not Found` — Tópico não localizado (`"Tópico não encontrado."`).
 
 ---
 

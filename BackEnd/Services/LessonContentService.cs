@@ -104,7 +104,9 @@ public class LessonContentService : ILessonContentService
                 l.RoadmapTopics.UserTechProfiles.Specialty,
                 l.RoadmapTopics.UserTechProfiles.Stack,
                 l.RoadmapTopics.UserTechProfiles.Language,
-                l.RoadmapTopics.UserTechProfiles.User.LevelTitle))
+                l.RoadmapTopics.UserTechProfiles.SpecialtyProgress != null
+                    ? l.RoadmapTopics.UserTechProfiles.SpecialtyProgress.LevelTitle
+                    : l.RoadmapTopics.UserTechProfiles.User.LevelTitle))
             .FirstOrDefaultAsync(cancellationToken);
 
         if (lessonData == null)

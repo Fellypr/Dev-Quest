@@ -11,8 +11,8 @@ O sistema adota uma separação rigorosa de responsabilidades baseada nos princ�
 ```mermaid
 graph TD
     Client["Front-End / Mobile / Swagger"] -->|HTTP / JSON| Controller["Controllers (v1)<br/>• AuthV1Controller<br/>• AiV1Controller<br/>• RoadmapV1Controller<br/>• LessonV1Controller"]
-    Controller -->|DTOs Tipados| Services["Camada de Serviços (Services)<br/>• AuthService, JwtService<br/>• AiRequestService, RoadmapService<br/>• LessonContentService"]
-    Services -->|Contratos de Interfaces| Interfaces["Interfaces Abstratas<br/>• IAuthService, IJwtService<br/>• IAiRequestService, IRoadmapService<br/>• ILessonContentService<br/>• ILessonPrefetchQueue, ILessonGenerationCoordinator"]
+    Controller -->|DTOs Tipados| Services["Camada de Serviços (Services)<br/>• AuthService, JwtService<br/>• AiRequestService, RoadmapService<br/>• LessonContentService, GamificationService"]
+    Services -->|Contratos de Interfaces| Interfaces["Interfaces Abstratas<br/>• IAuthService, IJwtService, IGamificationService<br/>• IAiRequestService, IRoadmapService<br/>• ILessonContentService<br/>• ILessonPrefetchQueue, ILessonGenerationCoordinator"]
     Services -->|Enfileira Prefetch| BgWorker["Background & Concorrência<br/>• LessonPrefetchQueue (Channel Bounded)<br/>• LessonPrefetchBackgroundService<br/>• LessonGenerationCoordinator (Single-Flight)"]
     BgWorker -->|PrefetchLessonContentAsync| Services
     Services -->|Entity Framework Core| Data["Acesso a Dados (Data)<br/>• AppDbContext"]
@@ -147,7 +147,7 @@ Para evitar custos excessivos de tokens e latência na criação inicial do road
 ```mermaid
 flowchart TD
     A["GET /api/v1/lessons/{lessonId}/content<br/>ou POST /api/v1/lessons/{lessonId}/content/regenerate"] --> B["Valida JWT [Authorize]<br/>User.TryGetAuthenticatedUserId(...)"]
-    B --> C["Consulta projetada AsNoTracking() pela PK IdLesson<br/>(carrega aula, tópico, trilha, nível e OwnerUserId)"]
+    B --> C["Consulta projetada AsNoTracking() pela PK IdLesson<br/>(aula, tópico, trilha, nível da especialidade e OwnerUserId)"]
     C --> D{Aula existe?}
     D -- Não --> E["404 Not Found"]
     D -- Sim --> F{"OwnerUserId == userId?<br/>(Proteção BOLA/IDOR)"}
@@ -170,6 +170,7 @@ flowchart TD
    - Sanitiza todos os campos de entrada removendo quebras de linha e limitando o comprimento a 500 caracteres (`MaxInputFieldLength = 500`), além de proibir HTML bruto executável (como `<script>`) no Markdown gerado.
 3. **Prevenção de Over-Fetching nas Listagens de Roadmaps:** `RoadmapService.GetRoadmapByIdAsync` e `GetUserRoadmapsAsync` utilizam projeção explícita `AsNoTracking().Select(...)`, calculando apenas `HasGeneratedContent = !string.IsNullOrEmpty(l.GeneratedContent)` no banco e evitando trafegar grandes textos Markdown ao listar trilhas.
 4. **Escrita Direcionada Sem Tracking:** Durante a chamada externa à IA não há entidade rastreada em memória (`AsNoTracking()`); após validar o retorno, apenas a coluna `GeneratedContent` é atualizada via `ExecuteUpdateAsync`.
+5. **Calibração pelo Nível da Especialidade:** O nível de experiência passado ao `LessonContentPrompt` prioriza `SpecialtyProgress.LevelTitle` da especialidade do roadmap (com fallback para `User.LevelTitle` e `"Não Informado"`), garantindo que um aluno Sênior em Backend receba aulas de nível Estagiário caso inicie uma nova trilha de Frontend.
 
 ### 3.4. Pré-geração em Segundo Plano (*Sliding Window Prefetch* + *Single-Flight*)
 
@@ -215,6 +216,22 @@ flowchart LR
 | `MaxRetries` | `1` | Número máximo de retentativas em erros transitórios (429, timeout, rede). |
 | `RetryDelaySeconds` | `5` | Intervalo base em segundos para backoff linear entre retentativas. |
 | `DelayBetweenJobsSeconds` | `60` | Intervalo mínimo (cooldown) em segundos entre chamadas reais à IA no worker (mínimo `0`; não consumido quando `fromCache == true`). |
+
+### 3.5. Sistema de Gamificação por Especialidade (`UserSpecialtyProgress` + `GamificationService`)
+
+O motor de gamificação separa o progresso técnico por especialidade, permitindo que o desenvolvedor possua ranks independentes em áreas distintas (ex.: `Pleno II` em Backend e `Estagiário III` em Frontend), mantendo `Users.TotalXp / LevelNumber / LevelTitle` como saldo global consolidado e de retrocompatibilidade:
+
+1. **Normalização de Chave (`GamificationService.NormalizeSpecialtyKey`):**
+   - Remove acentos (decomposição Unicode `FormD`), colapsa espaços repetidos e converte para minúsculas (`"Back-End"` / `"Backend"` / `"  backend  "` → chave canônica).
+   - O índice único `(UserId, SpecialtyKey)` em `UserSpecialtyProgresses` garante um único registro de rank por especialidade para cada usuário.
+2. **Escala de 12 Tiers e Onboarding por Especialidade:**
+   - A progressão percorre 12 níveis (`Estagiário III..I`, `Júnior III..I`, `Pleno III..I`, `Sênior III..I`, de `0` a `17.000+ XP`), além do estado inicial `0 ("Não Informado")`.
+   - Ao criar o **primeiro roadmap** de uma especialidade, o usuário escolhe um dos 4 níveis de entrada (*Tier III*), inicializando o `UserSpecialtyProgress` daquela área com o XP base do tier.
+   - Em roadmaps subsequentes na mesma especialidade, o nível e o orçamento de XP (`MinXpBudget`..`MaxXpBudget`) são calculados automaticamente pelo `TotalXp` daquela especialidade, com trava matemática em `NormalizeTopicsXpToBudget`.
+3. **Crédito de XP Idempotente e Compatibilidade com Roadmaps Legados (`RoadmapService.CompleteTopicAsync`):**
+   - Executa em transação atômica com validação BOLA/IDOR e verificação de idempotência garantida pelo índice único `(UserId, TopicId)` em `UserXpTransactions`.
+   - Credita o XP e calcula `LeveledUp` no `UserSpecialtyProgress` correspondente (criando e vinculando o registro automaticamente caso o roadmap seja legado e ainda não possua `SpecialtyProgressId`), atualiza o XP global em `Users` e vincula `UserXpTransaction.SpecialtyProgressId`.
+   - O endpoint `GET /api/v1/auth/me` expõe tanto o resumo global quanto a lista `Specialties` ordenada por `TotalXp` decrescente.
 
 ---
 
