@@ -122,43 +122,6 @@ namespace BackEnd.Migrations
                     b.ToTable("RoadmapTopics");
                 });
 
-            modelBuilder.Entity("BackEnd.Models.UserSpecialtyProgress", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<int>("LevelNumber")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("LevelTitle")
-                        .HasColumnType("text");
-
-                    b.Property<string>("Specialty")
-                        .HasColumnType("text");
-
-                    b.Property<string>("SpecialtyKey")
-                        .HasColumnType("text");
-
-                    b.Property<int>("TotalXp")
-                        .HasColumnType("integer");
-
-                    b.Property<DateTime>("UpdatedAtUtc")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<int>("UserId")
-                        .HasColumnType("integer");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("UserId", "SpecialtyKey")
-                        .IsUnique();
-
-                    b.ToTable("UserSpecialtyProgresses");
-                });
-
             modelBuilder.Entity("BackEnd.Models.UserTechProfile", b =>
                 {
                     b.Property<int>("RoadmapId")
@@ -176,19 +139,64 @@ namespace BackEnd.Migrations
                     b.Property<string>("Specialty")
                         .HasColumnType("text");
 
-                    b.Property<int?>("SpecialtyProgressId")
-                        .HasColumnType("integer");
-
                     b.Property<string>("Stack")
                         .HasColumnType("text");
+
+                    b.Property<int?>("TechProgressId")
+                        .HasColumnType("integer");
 
                     b.HasKey("RoadmapId");
 
                     b.HasIndex("IdUser");
 
-                    b.HasIndex("SpecialtyProgressId");
+                    b.HasIndex("TechProgressId");
 
                     b.ToTable("UserTechProfiles");
+                });
+
+            modelBuilder.Entity("BackEnd.Models.UserTechProgress", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Language")
+                        .HasColumnType("text");
+
+                    b.Property<int>("LevelNumber")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("LevelTitle")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Specialty")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Stack")
+                        .HasColumnType("text");
+
+                    b.Property<string>("TechKey")
+                        .HasColumnType("text");
+
+                    b.Property<int>("TotalXp")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "TechKey")
+                        .IsUnique();
+
+                    b.HasIndex("UserId", "UpdatedAtUtc");
+
+                    b.ToTable("UserTechProgresses");
                 });
 
             modelBuilder.Entity("BackEnd.Models.UserXpTransaction", b =>
@@ -202,7 +210,7 @@ namespace BackEnd.Migrations
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<int?>("SpecialtyProgressId")
+                    b.Property<int?>("TechProgressId")
                         .HasColumnType("integer");
 
                     b.Property<int>("TopicId")
@@ -216,7 +224,7 @@ namespace BackEnd.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("SpecialtyProgressId");
+                    b.HasIndex("TechProgressId");
 
                     b.HasIndex("TopicId");
 
@@ -290,17 +298,6 @@ namespace BackEnd.Migrations
                     b.Navigation("UserTechProfiles");
                 });
 
-            modelBuilder.Entity("BackEnd.Models.UserSpecialtyProgress", b =>
-                {
-                    b.HasOne("BackEnd.Models.Users", "User")
-                        .WithMany("SpecialtyProgresses")
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("User");
-                });
-
             modelBuilder.Entity("BackEnd.Models.UserTechProfile", b =>
                 {
                     b.HasOne("BackEnd.Models.Users", "User")
@@ -309,21 +306,32 @@ namespace BackEnd.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("BackEnd.Models.UserSpecialtyProgress", "SpecialtyProgress")
+                    b.HasOne("BackEnd.Models.UserTechProgress", "TechProgress")
                         .WithMany("Roadmaps")
-                        .HasForeignKey("SpecialtyProgressId")
+                        .HasForeignKey("TechProgressId")
                         .OnDelete(DeleteBehavior.SetNull);
 
-                    b.Navigation("SpecialtyProgress");
+                    b.Navigation("TechProgress");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("BackEnd.Models.UserTechProgress", b =>
+                {
+                    b.HasOne("BackEnd.Models.Users", "User")
+                        .WithMany("TechProgresses")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
                     b.Navigation("User");
                 });
 
             modelBuilder.Entity("BackEnd.Models.UserXpTransaction", b =>
                 {
-                    b.HasOne("BackEnd.Models.UserSpecialtyProgress", "SpecialtyProgress")
+                    b.HasOne("BackEnd.Models.UserTechProgress", "TechProgress")
                         .WithMany("XpTransactions")
-                        .HasForeignKey("SpecialtyProgressId")
+                        .HasForeignKey("TechProgressId")
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.HasOne("BackEnd.Models.RoadmapTopics", "Topic")
@@ -338,7 +346,7 @@ namespace BackEnd.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.Navigation("SpecialtyProgress");
+                    b.Navigation("TechProgress");
 
                     b.Navigation("Topic");
 
@@ -350,23 +358,23 @@ namespace BackEnd.Migrations
                     b.Navigation("RoadmapLessons");
                 });
 
-            modelBuilder.Entity("BackEnd.Models.UserSpecialtyProgress", b =>
+            modelBuilder.Entity("BackEnd.Models.UserTechProfile", b =>
+                {
+                    b.Navigation("RoadmapTopics");
+                });
+
+            modelBuilder.Entity("BackEnd.Models.UserTechProgress", b =>
                 {
                     b.Navigation("Roadmaps");
 
                     b.Navigation("XpTransactions");
                 });
 
-            modelBuilder.Entity("BackEnd.Models.UserTechProfile", b =>
-                {
-                    b.Navigation("RoadmapTopics");
-                });
-
             modelBuilder.Entity("BackEnd.Models.Users", b =>
                 {
                     b.Navigation("RefreshTokens");
 
-                    b.Navigation("SpecialtyProgresses");
+                    b.Navigation("TechProgresses");
 
                     b.Navigation("UserTechProfiles");
 

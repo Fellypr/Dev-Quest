@@ -18,6 +18,6 @@ namespace BackEnd.Models
         public ICollection<UserTechProfile> UserTechProfiles { get; set; }
         public ICollection<RefreshToken> RefreshTokens { get; set; } = new List<RefreshToken>();
         public ICollection<UserXpTransaction> XpTransactions { get; set; } = new List<UserXpTransaction>();
-        public ICollection<UserSpecialtyProgress> SpecialtyProgresses { get; set; } = new List<UserSpecialtyProgress>();
+        public ICollection<UserTechProgress> TechProgresses { get; set; } = new List<UserTechProgress>();
     }
 }

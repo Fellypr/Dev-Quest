@@ -60,9 +60,11 @@ namespace BackEnd.services
             {
                 UserName = user.UserName,
                 Email = user.Email,
-                TotalXp = user.TotalXp,
-                LevelNumber = user.LevelNumber,
-                LevelTitle = user.LevelTitle,
+                ActiveStack = null,
+                ActiveLanguage = null,
+                TotalXp = 0,
+                LevelNumber = 0,
+                LevelTitle = GamificationService.NotInformedLevelTitle,
                 Token = accessToken,
                 RefreshToken = rawRefreshToken,
                 RefreshTokenExpiresAt = refreshTokenEntity.ExpiresAt
@@ -92,13 +94,17 @@ namespace BackEnd.services
             _context.RefreshTokens.Add(refreshTokenEntity);
             await _context.SaveChangesAsync();
 
+            var activeProgress = await GetMostRecentTechProgressAsync(userExist.Id);
+
             var userResponse = new UserV1Response
             {
                 UserName = userExist.UserName,
                 Email = userExist.Email,
-                TotalXp = userExist.TotalXp,
-                LevelNumber = userExist.LevelNumber,
-                LevelTitle = userExist.LevelTitle,
+                ActiveStack = activeProgress?.Stack,
+                ActiveLanguage = activeProgress?.Language,
+                TotalXp = activeProgress?.TotalXp ?? 0,
+                LevelNumber = activeProgress?.LevelNumber ?? 0,
+                LevelTitle = activeProgress?.LevelTitle ?? GamificationService.NotInformedLevelTitle,
                 Token = accessToken,
                 RefreshToken = rawRefreshToken,
                 RefreshTokenExpiresAt = refreshTokenEntity.ExpiresAt
@@ -166,13 +172,17 @@ namespace BackEnd.services
             _context.RefreshTokens.Add(newRefreshTokenEntity);
             await _context.SaveChangesAsync();
 
+            var activeProgress = await GetMostRecentTechProgressAsync(tokenEntity.UserId);
+
             var userResponse = new UserV1Response
             {
                 UserName = tokenEntity.User.UserName,
                 Email = tokenEntity.User.Email,
-                TotalXp = tokenEntity.User.TotalXp,
-                LevelNumber = tokenEntity.User.LevelNumber,
-                LevelTitle = tokenEntity.User.LevelTitle,
+                ActiveStack = activeProgress?.Stack,
+                ActiveLanguage = activeProgress?.Language,
+                TotalXp = activeProgress?.TotalXp ?? 0,
+                LevelNumber = activeProgress?.LevelNumber ?? 0,
+                LevelTitle = activeProgress?.LevelTitle ?? GamificationService.NotInformedLevelTitle,
                 Token = newAccessToken,
                 RefreshToken = newRawRefreshToken,
                 RefreshTokenExpiresAt = newRefreshTokenEntity.ExpiresAt
@@ -214,64 +224,56 @@ namespace BackEnd.services
                 return ApiResponse<UserProfileV1Dto>.Erro("Usuário não encontrado.");
             }
 
-            var specialtyRows = await _context.UserSpecialtyProgresses
-                .AsNoTracking()
-                .Where(s => s.UserId == userId)
-                .OrderByDescending(s => s.TotalXp)
-                .ToListAsync(cancellationToken);
+            // Retorna exclusivamente o nível/XP do framework criado ou com atividade concluída mais recentemente
+            var activeProgress = await GetMostRecentTechProgressAsync(userId, cancellationToken);
 
-            var specialties = specialtyRows.Select(s =>
+            bool isUninitialized = activeProgress == null
+                || activeProgress.LevelNumber <= 0
+                || string.IsNullOrWhiteSpace(activeProgress.LevelTitle)
+                || string.Equals(activeProgress.LevelTitle.Trim(), GamificationService.NotInformedLevelTitle, StringComparison.OrdinalIgnoreCase);
+
+            if (isUninitialized)
             {
-                bool isSpecialtyUninitialized = s.LevelNumber <= 0
-                    || string.IsNullOrWhiteSpace(s.LevelTitle)
-                    || string.Equals(s.LevelTitle.Trim(), GamificationService.NotInformedLevelTitle, StringComparison.OrdinalIgnoreCase);
-
-                return new SpecialtyProgressV1Dto
-                {
-                    Specialty = s.Specialty,
-                    TotalXp = s.TotalXp,
-                    LevelNumber = s.LevelNumber,
-                    LevelTitle = s.LevelTitle,
-                    NextLevelMinXp = isSpecialtyUninitialized
-                        ? null
-                        : _gamificationService.CalculateLevel(s.TotalXp).NextLevelMinXp
-                };
-            }).ToList();
-
-            bool isNewUser = user.LevelNumber <= 0
-                || string.IsNullOrWhiteSpace(user.LevelTitle)
-                || string.Equals(user.LevelTitle.Trim(), GamificationService.NotInformedLevelTitle, StringComparison.OrdinalIgnoreCase);
-
-            if (isNewUser)
-            {
-                var newUserProfile = new UserProfileV1Dto
+                var emptyProfile = new UserProfileV1Dto
                 {
                     UserName = user.UserName,
                     Email = user.Email,
-                    TotalXp = user.TotalXp,
+                    ActiveStack = activeProgress?.Stack,
+                    ActiveLanguage = activeProgress?.Language,
+                    TotalXp = activeProgress?.TotalXp ?? 0,
                     LevelNumber = 0,
                     LevelTitle = GamificationService.NotInformedLevelTitle,
-                    NextLevelMinXp = null,
-                    Specialties = specialties
+                    NextLevelMinXp = null
                 };
 
-                return ApiResponse<UserProfileV1Dto>.Ok(newUserProfile, "Perfil carregado com sucesso.");
+                return ApiResponse<UserProfileV1Dto>.Ok(emptyProfile, "Perfil carregado com sucesso.");
             }
 
-            var levelInfo = _gamificationService.CalculateLevel(user.TotalXp);
+            var levelInfo = _gamificationService.CalculateLevel(activeProgress!.TotalXp);
 
             var profile = new UserProfileV1Dto
             {
                 UserName = user.UserName,
                 Email = user.Email,
-                TotalXp = user.TotalXp,
-                LevelNumber = user.LevelNumber,
-                LevelTitle = user.LevelTitle,
-                NextLevelMinXp = levelInfo.NextLevelMinXp,
-                Specialties = specialties
+                ActiveStack = activeProgress.Stack,
+                ActiveLanguage = activeProgress.Language,
+                TotalXp = activeProgress.TotalXp,
+                LevelNumber = activeProgress.LevelNumber,
+                LevelTitle = activeProgress.LevelTitle,
+                NextLevelMinXp = levelInfo.NextLevelMinXp
             };
 
             return ApiResponse<UserProfileV1Dto>.Ok(profile, "Perfil carregado com sucesso.");
+        }
+
+        private Task<UserTechProgress> GetMostRecentTechProgressAsync(int userId, CancellationToken cancellationToken = default)
+        {
+            return _context.UserTechProgresses
+                .AsNoTracking()
+                .Where(p => p.UserId == userId)
+                .OrderByDescending(p => p.UpdatedAtUtc)
+                .ThenByDescending(p => p.Id)
+                .FirstOrDefaultAsync(cancellationToken);
         }
     }
 }

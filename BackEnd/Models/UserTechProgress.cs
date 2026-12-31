@@ -4,16 +4,20 @@ using BackEnd.services;
 
 namespace BackEnd.Models
 {
-    public class UserSpecialtyProgress
+    public class UserTechProgress
     {
         [Key]
         public int Id { get; set; }
 
         public int UserId { get; set; }
 
+        public string Stack { get; set; } = string.Empty;
+
+        public string Language { get; set; } = string.Empty;
+
         public string Specialty { get; set; } = string.Empty;
 
-        public string SpecialtyKey { get; set; } = string.Empty;
+        public string TechKey { get; set; } = string.Empty;
 
         public int TotalXp { get; set; } = 0;
 

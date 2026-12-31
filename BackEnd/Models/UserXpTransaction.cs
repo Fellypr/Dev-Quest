@@ -12,7 +12,7 @@ namespace BackEnd.Models
 
         public int TopicId { get; set; }
 
-        public int? SpecialtyProgressId { get; set; }
+        public int? TechProgressId { get; set; }
 
         public int XpAmount { get; set; }
 
@@ -24,7 +24,7 @@ namespace BackEnd.Models
         [ForeignKey("TopicId")]
         public RoadmapTopics Topic { get; set; }
 
-        [ForeignKey("SpecialtyProgressId")]
-        public UserSpecialtyProgress SpecialtyProgress { get; set; }
+        [ForeignKey("TechProgressId")]
+        public UserTechProgress TechProgress { get; set; }
     }
 }

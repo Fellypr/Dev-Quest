@@ -10,7 +10,7 @@ namespace BackEnd.Data
         public DbSet<RoadmapLessons> RoadmapLessons {get;set;}
         public DbSet<RefreshToken> RefreshTokens {get;set;}
         public DbSet<UserXpTransaction> UserXpTransactions {get;set;}
-        public DbSet<UserSpecialtyProgress> UserSpecialtyProgresses { get; set; }
+        public DbSet<UserTechProgress> UserTechProgresses { get; set; }
         public AppDbContext (DbContextOptions<AppDbContext> options) : base(options)
         {}
 
@@ -55,26 +55,30 @@ namespace BackEnd.Data
                 .HasForeignKey(tx => tx.TopicId)
                 .OnDelete(DeleteBehavior.Cascade);
 
-            modelBuilder.Entity<UserSpecialtyProgress>()
-                .HasIndex(sp => new { sp.UserId, sp.SpecialtyKey })
+            modelBuilder.Entity<UserTechProgress>()
+                .HasIndex(tp => new { tp.UserId, tp.TechKey })
                 .IsUnique();
 
-            modelBuilder.Entity<UserSpecialtyProgress>()
-                .HasOne(sp => sp.User)
-                .WithMany(u => u.SpecialtyProgresses)
-                .HasForeignKey(sp => sp.UserId)
+            // Índice composto para consulta rápida do framework mais recente no GET /api/v1/auth/me
+            modelBuilder.Entity<UserTechProgress>()
+                .HasIndex(tp => new { tp.UserId, tp.UpdatedAtUtc });
+
+            modelBuilder.Entity<UserTechProgress>()
+                .HasOne(tp => tp.User)
+                .WithMany(u => u.TechProgresses)
+                .HasForeignKey(tp => tp.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
 
             modelBuilder.Entity<UserTechProfile>()
-                .HasOne(utp => utp.SpecialtyProgress)
-                .WithMany(sp => sp.Roadmaps)
-                .HasForeignKey(utp => utp.SpecialtyProgressId)
+                .HasOne(utp => utp.TechProgress)
+                .WithMany(tp => tp.Roadmaps)
+                .HasForeignKey(utp => utp.TechProgressId)
                 .OnDelete(DeleteBehavior.SetNull);
 
             modelBuilder.Entity<UserXpTransaction>()
-                .HasOne(tx => tx.SpecialtyProgress)
-                .WithMany(sp => sp.XpTransactions)
-                .HasForeignKey(tx => tx.SpecialtyProgressId)
+                .HasOne(tx => tx.TechProgress)
+                .WithMany(tp => tp.XpTransactions)
+                .HasForeignKey(tx => tx.TechProgressId)
                 .OnDelete(DeleteBehavior.SetNull);
         }
     }

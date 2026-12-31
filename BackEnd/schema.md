@@ -9,11 +9,11 @@ Este documento descreve a modelagem de dados relacional (PostgreSQL via Entity F
 ```mermaid
 erDiagram
     AppUsers ||--o{ RefreshTokens : "possui (1:N)"
-    AppUsers ||--o{ UserSpecialtyProgresses : "possui (1:N)"
+    AppUsers ||--o{ UserTechProgresses : "possui (1:N)"
     AppUsers ||--o{ UserTechProfiles : "possui (1:N)"
     AppUsers ||--o{ UserXpTransactions : "registra (1:N)"
-    UserSpecialtyProgresses |o--o{ UserTechProfiles : "agrupa (0..1:N)"
-    UserSpecialtyProgresses |o--o{ UserXpTransactions : "vincula (0..1:N)"
+    UserTechProgresses |o--o{ UserTechProfiles : "agrupa (0..1:N)"
+    UserTechProgresses |o--o{ UserXpTransactions : "vincula (0..1:N)"
     UserTechProfiles ||--o{ RoadmapTopics : "contém (1:N)"
     RoadmapTopics ||--o{ RoadmapLessons : "contém (1:N)"
     RoadmapTopics ||--o{ UserXpTransactions : "gera (1:N)"
@@ -23,20 +23,22 @@ erDiagram
         string UserName "Nome de usuário / apelido único"
         string Email "E-mail de autenticação"
         string Password "Hash de senha seguro gerado com BCrypt"
-        int TotalXp "XP global acumulado (compatibilidade e visão consolidada)"
-        int LevelNumber "Número do nível global (0 = Não Informado, 1 a 12)"
-        string LevelTitle "Título do nível global (ex: Júnior III, Pleno II)"
+        int TotalXp "Campo mantido por compatibilidade (XP efetivo vive em UserTechProgresses)"
+        int LevelNumber "Campo mantido por compatibilidade (nível efetivo vive em UserTechProgresses)"
+        string LevelTitle "Campo mantido por compatibilidade (rank efetivo vive em UserTechProgresses)"
     }
 
-    UserSpecialtyProgresses {
-        int Id PK "Identificador único do progresso por especialidade"
-        int UserId FK "Chave estrangeira referenciando AppUsers(Id) (UK com SpecialtyKey)"
-        string Specialty "Nome de exibição da especialidade (ex: Backend, Frontend)"
-        string SpecialtyKey "Chave normalizada sem acentos/lowercase (UK com UserId)"
-        int TotalXp "XP acumulado exclusivamente nesta especialidade"
-        int LevelNumber "Número do nível na especialidade (0 = Não Informado, 1 a 12)"
-        string LevelTitle "Título do rank na especialidade (ex: Júnior III, Pleno I)"
-        timestamp UpdatedAtUtc "Data/hora UTC da última atualização de progresso"
+    UserTechProgresses {
+        int Id PK "Identificador único do progresso por linguagem/framework"
+        int UserId FK "FK referenciando AppUsers(Id) (UK com TechKey; IX com UpdatedAtUtc)"
+        string Stack "Framework ou stack (ex: .NET, React, Spring Boot)"
+        string Language "Linguagem principal (ex: C#, TypeScript, Java)"
+        string Specialty "Especialidade associada (ex: Backend, Frontend)"
+        string TechKey "Chave canônica normalizada da tech (ex: dotnet, react — UK com UserId)"
+        int TotalXp "XP acumulado exclusivamente neste framework/linguagem"
+        int LevelNumber "Número do nível neste framework (0 = Não Informado, 1 a 12)"
+        string LevelTitle "Título do rank neste framework (ex: Júnior III, Pleno I)"
+        timestamp UpdatedAtUtc "Última criação de roadmap ou conclusão de tópico nesta tech (IX com UserId)"
     }
 
     RefreshTokens {
@@ -54,7 +56,7 @@ erDiagram
     UserTechProfiles {
         int RoadmapId PK "Identificador único da trilha / roadmap"
         int IdUser FK "Chave estrangeira referenciando AppUsers(Id)"
-        int SpecialtyProgressId FK "FK opcional referenciando UserSpecialtyProgresses(Id) (SetNull)"
+        int TechProgressId FK "FK opcional referenciando UserTechProgresses(Id) (SetNull)"
         string Specialty "Especialidade técnica (ex: Backend, Frontend, Mobile)"
         string Stack "Stack tecnológica (ex: .NET, React, Node.js)"
         string Language "Linguagem principal de programação (ex: C#, TypeScript)"
@@ -82,7 +84,7 @@ erDiagram
         int Id PK "Identificador único da transação de XP"
         int UserId FK "FK referenciando AppUsers(Id) (UK com TopicId)"
         int TopicId FK "FK referenciando RoadmapTopics(IdTopic) (UK com UserId)"
-        int SpecialtyProgressId FK "FK opcional referenciando UserSpecialtyProgresses(Id) (SetNull)"
+        int TechProgressId FK "FK opcional referenciando UserTechProgresses(Id) (SetNull)"
         int XpAmount "Quantidade de XP creditada pela conclusão do tópico"
         timestamp CreatedAtUtc "Data/hora UTC do crédito de XP"
     }
@@ -96,13 +98,13 @@ As entidades C# estão localizadas na pasta `Models/` e são mapeadas para o ban
 
 | Entidade C# | Tabela Física | Finalidade e Descrição |
 | :--- | :--- | :--- |
-| `Users` | `AppUsers` | Armazena as contas dos desenvolvedores (credenciais, e-mail e progresso global `TotalXp`, `LevelNumber`, `LevelTitle`). Nó raiz de relacionamento. |
-| `UserSpecialtyProgress` | `UserSpecialtyProgresses` | Mantém o XP e o rank independentes por especialidade (`UserId`, `SpecialtyKey` único) para cada desenvolvedor. |
+| `Users` | `AppUsers` | Armazena as contas dos desenvolvedores (credenciais e e-mail). Nó raiz de relacionamento (XP e ranks efetivos ficam isolados por tecnologia em `UserTechProgresses`). |
+| `UserTechProgress` | `UserTechProgresses` | Mantém o XP, rank e `UpdatedAtUtc` independentes por linguagem/framework (`UserId` + `TechKey` único), sem acumulação global entre tecnologias. |
 | `RefreshToken` | `RefreshTokens` | Persiste o estado das sessões ativas, auditoria de IPs (`CreatedByIp`, `RevokedByIp`) e **rastreabilidade de linhagem** (`ReplacedByTokenHash`). Armazena apenas o **hash SHA-256 (`TokenHash`)** do token emitido. |
-| `UserTechProfile` | `UserTechProfiles` | Representa uma trilha de aprendizagem personalizada associada ao foco técnico do usuário e vinculada via `SpecialtyProgressId` ao progresso da respectiva especialidade. |
+| `UserTechProfile` | `UserTechProfiles` | Representa uma trilha de aprendizagem personalizada associada ao foco técnico do usuário e vinculada via `TechProgressId` ao progresso do respectivo framework/linguagem. |
 | `RoadmapTopics` | `RoadmapTopics` | Representa os módulos progressivos gerados pela IA, contendo desafio prático, controle de progresso e gamificação com pontos de XP. |
 | `RoadmapLessons` | `RoadmapLessons` | Contém as lições didáticas detalhadas subordinadas a cada tópico, incluindo explicação teórica (`ExplanationOfTheSubject`) e conteúdo gerado persistido (`GeneratedContent`). |
-| `UserXpTransaction` | `UserXpTransactions` | Ledger de auditoria e idempotência de XP por tópico concluído (`UserId` + `TopicId` único), vinculado opcionalmente a `UserSpecialtyProgresses`. |
+| `UserXpTransaction` | `UserXpTransactions` | Ledger de auditoria e idempotência de XP por tópico concluído (`UserId` + `TopicId` único), vinculado opcionalmente a `UserTechProgresses` (`TechProgressId`). |
 
 ---
 
@@ -167,15 +169,16 @@ stateDiagram-v2
 
 Conforme configurado em `AppDbContext.cs`:
 
-### Índices Únicos Compostos
-* **`UserSpecialtyProgresses (UserId, SpecialtyKey)`:** Garante no banco no máximo um registro de progresso/rank por especialidade normalizada para cada usuário.
-* **`UserXpTransactions (UserId, TopicId)`:** Garante idempotência estrita no banco para que um usuário nunca receba XP duplicado ao concluir o mesmo tópico.
+### Índices Únicos e Compostos
+* **`UserTechProgresses (UserId, TechKey)` (Único):** Garante no banco no máximo um registro de progresso/rank por linguagem/framework normalizado (`TechKey`) para cada usuário.
+* **`UserTechProgresses (UserId, UpdatedAtUtc)` (Composto):** Otimiza a consulta do framework ativo mais recente (`OrderByDescending(UpdatedAtUtc).ThenByDescending(Id)`) em `GET /api/v1/auth/me`, login e refresh.
+* **`UserXpTransactions (UserId, TopicId)` (Único):** Garante idempotência estrita no banco para que um usuário nunca receba XP duplicado ao concluir o mesmo tópico.
 
 ### Comportamento de Exclusão (`DeleteBehavior`)
 * **Ao excluir um Usuário (`AppUsers`) — `Cascade`:**
-  * Todos os `RefreshTokens`, progressos de especialidade (`UserSpecialtyProgresses`), transações de XP (`UserXpTransactions`), trilhas (`UserTechProfiles`), tópicos (`RoadmapTopics`) e lições (`RoadmapLessons`) vinculados são removidos automaticamente.
-* **Ao excluir um Progresso de Especialidade (`UserSpecialtyProgresses`) — `SetNull`:**
-  * As FKs `SpecialtyProgressId` em `UserTechProfiles` e `UserXpTransactions` são definidas como `NULL`, preservando os roadmaps e o histórico de transações de XP.
+  * Todos os `RefreshTokens`, progressos por tecnologia (`UserTechProgresses`), transações de XP (`UserXpTransactions`), trilhas (`UserTechProfiles`), tópicos (`RoadmapTopics`) e lições (`RoadmapLessons`) vinculados são removidos automaticamente.
+* **Ao excluir um Progresso de Tecnologia (`UserTechProgresses`) — `SetNull`:**
+  * As FKs `TechProgressId` em `UserTechProfiles` e `UserXpTransactions` são definidas como `NULL`, preservando os roadmaps e o histórico de transações de XP.
 * **Ao excluir um Perfil Técnico / Roadmap (`UserTechProfiles`) — `Cascade`:**
   * Todos os tópicos (`RoadmapTopics`), transações vinculadas ao tópico e lições (`RoadmapLessons`) filhas são excluídos.
 * **Ao excluir um Tópico (`RoadmapTopics`) — `Cascade`:**
@@ -195,4 +198,5 @@ As modificações de estrutura do banco de dados são versionadas na pasta `Migr
 | `20261202135216` | `AddUserXpAndTransactions` | Adição dos campos de gamificação (`TotalXp`, `LevelNumber`, `LevelTitle`) em `AppUsers` e criação da tabela `UserXpTransactions` com índice único `(UserId, TopicId)`. |
 | `20261202173936` | `RemoveLegacyLevelFromUsers` | Remoção da coluna legada `Level` da tabela `AppUsers`. |
 | `20261222201427` | `AddGeneratedContentToRoadmapLessons` | Adição da coluna `GeneratedContent` (`text`, `nullable: true`) à tabela `RoadmapLessons`. |
-| `20261230223243` | `AddUserSpecialtyProgress` | Criação da tabela `UserSpecialtyProgresses` com índice único `(UserId, SpecialtyKey)` e adição da FK opcional `SpecialtyProgressId` (`SetNull`) em `UserTechProfiles` e `UserXpTransactions`. |
+| `20261230223243` | `AddUserSpecialtyProgress` | Criação inicial do progresso por especialidade (`UserSpecialtyProgresses`) e FK `SpecialtyProgressId` (posteriormente refatorado em `20261231132000`). |
+| `20261231132000` | `RefactorSpecialtyProgressToTechProgress` | Remoção de `UserSpecialtyProgresses`, renomeação de `SpecialtyProgressId` → `TechProgressId` em `UserTechProfiles` e `UserXpTransactions`, e criação de `UserTechProgresses` com índice único `(UserId, TechKey)` e índice composto `(UserId, UpdatedAtUtc)`. |

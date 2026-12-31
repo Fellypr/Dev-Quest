@@ -57,6 +57,60 @@ public class GamificationService : IGamificationService
 
     private static readonly Dictionary<string, LevelTier> InitialPlacementLookup = BuildInitialPlacementLookup();
 
+    private static readonly Dictionary<string, string> TechAliases = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["react"] = "react",
+        ["react.js"] = "react",
+        ["reactjs"] = "react",
+        ["react js"] = "react",
+        ["react native"] = "react-native",
+        ["react-native"] = "react-native",
+        [".net"] = "dotnet",
+        ["dotnet"] = "dotnet",
+        [".net core"] = "dotnet",
+        ["dotnet core"] = "dotnet",
+        ["asp.net"] = "dotnet",
+        ["asp.net core"] = "dotnet",
+        ["aspnet"] = "dotnet",
+        ["aspnet core"] = "dotnet",
+        ["node"] = "nodejs",
+        ["node.js"] = "nodejs",
+        ["nodejs"] = "nodejs",
+        ["node js"] = "nodejs",
+        ["next"] = "nextjs",
+        ["next.js"] = "nextjs",
+        ["nextjs"] = "nextjs",
+        ["next js"] = "nextjs",
+        ["nest"] = "nestjs",
+        ["nest.js"] = "nestjs",
+        ["nestjs"] = "nestjs",
+        ["nest js"] = "nestjs",
+        ["vue"] = "vue",
+        ["vue.js"] = "vue",
+        ["vuejs"] = "vue",
+        ["vue js"] = "vue",
+        ["nuxt"] = "nuxt",
+        ["nuxt.js"] = "nuxt",
+        ["nuxtjs"] = "nuxt",
+        ["angular"] = "angular",
+        ["angular.js"] = "angular",
+        ["angularjs"] = "angular",
+        ["spring"] = "spring-boot",
+        ["spring boot"] = "spring-boot",
+        ["springboot"] = "spring-boot",
+        ["c#"] = "csharp",
+        ["csharp"] = "csharp",
+        ["c sharp"] = "csharp",
+        ["js"] = "javascript",
+        ["javascript"] = "javascript",
+        ["ts"] = "typescript",
+        ["typescript"] = "typescript",
+        ["py"] = "python",
+        ["python"] = "python",
+        ["go"] = "go",
+        ["golang"] = "go"
+    };
+
     public IReadOnlyList<string> ValidExperienceLevels => ValidLevelTitles;
 
     public IReadOnlyList<string> ValidInitialExperienceLevels => ValidInitialLevelTitles;
@@ -163,14 +217,15 @@ public class GamificationService : IGamificationService
         return topics;
     }
 
-    public string NormalizeSpecialtyKey(string? specialty)
+    public string NormalizeTechKey(string? stack, string? language = null)
     {
-        if (string.IsNullOrWhiteSpace(specialty))
+        var primary = !string.IsNullOrWhiteSpace(stack) ? stack : language;
+        if (string.IsNullOrWhiteSpace(primary))
         {
             return string.Empty;
         }
 
-        var trimmed = specialty.Trim();
+        var trimmed = primary.Trim();
         var decomposed = trimmed.Normalize(NormalizationForm.FormD);
         var builder = new StringBuilder(decomposed.Length);
         bool previousWasWhitespace = false;
@@ -197,7 +252,8 @@ public class GamificationService : IGamificationService
             }
         }
 
-        return builder.ToString().Normalize(NormalizationForm.FormC).ToLowerInvariant();
+        var normalized = builder.ToString().Normalize(NormalizationForm.FormC).ToLowerInvariant();
+        return TechAliases.TryGetValue(normalized, out var canonical) ? canonical : normalized;
     }
 
     private static XpBudgetDto ToXpBudgetDto(LevelTier tier) =>

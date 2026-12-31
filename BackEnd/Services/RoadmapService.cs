@@ -54,19 +54,23 @@ public class RoadmapService : IRoadmapService
             return ApiResponse<CreateRoadmapResponseV1Dto>.Erro("Especialidade, stack e linguagem são campos obrigatórios.");
         }
 
-        var user = await _context.AppUsers.FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
-        if (user == null)
+        var userExists = await _context.AppUsers
+            .AsNoTracking()
+            .AnyAsync(u => u.Id == userId, cancellationToken);
+        if (!userExists)
         {
             return ApiResponse<CreateRoadmapResponseV1Dto>.Erro("Usuário não encontrado.");
         }
         var trimmedSpecialty = request.Specialty.Trim();
-        var specialtyKey = _gamificationService.NormalizeSpecialtyKey(trimmedSpecialty);
+        var trimmedStack = request.Stack.Trim();
+        var trimmedLanguage = request.Language.Trim();
+        var techKey = _gamificationService.NormalizeTechKey(trimmedStack, trimmedLanguage);
 
-        var existingSpecialtyProgress = await _context.UserSpecialtyProgresses
+        var existingTechProgress = await _context.UserTechProgresses
             .AsNoTracking()
-            .FirstOrDefaultAsync(s => s.UserId == userId && s.SpecialtyKey == specialtyKey, cancellationToken);
+            .FirstOrDefaultAsync(t => t.UserId == userId && t.TechKey == techKey, cancellationToken);
 
-        var needsInitialPlacement = IsSpecialtyUninitialized(existingSpecialtyProgress);
+        var needsInitialPlacement = IsTechProgressUninitialized(existingTechProgress);
 
         InitialLevelPlacementDto? initialPlacement = null;
         XpBudgetDto effectiveXpBudget;
@@ -80,7 +84,7 @@ public class RoadmapService : IRoadmapService
             {
                 var validInitialLevels = string.Join(", ", _gamificationService.ValidInitialExperienceLevels);
                 return ApiResponse<CreateRoadmapResponseV1Dto>.Erro(
-                    $"Nível de experiência inicial inválido ou não informado. Para o primeiro roadmap de {trimmedSpecialty}, escolha um dos 4 níveis de entrada (Tier III): {validInitialLevels}.");
+                    $"Nível de experiência inicial inválido ou não informado. Para o primeiro roadmap de {trimmedStack}, escolha um dos 4 níveis de entrada (Tier III): {validInitialLevels}.");
             }
 
             effectiveXpBudget = initialPlacement.XpBudget;
@@ -89,10 +93,10 @@ public class RoadmapService : IRoadmapService
         }
         else
         {
-            // Calcula o nível real e o teto de XP permitido com base no saldo da especialidade
-            effectiveXpBudget = _gamificationService.CalculateRoadmapXpBudget(existingSpecialtyProgress!.TotalXp);
+            // Calcula o nível real e o teto de XP permitido com base no saldo exclusivo deste framework/linguagem
+            effectiveXpBudget = _gamificationService.CalculateRoadmapXpBudget(existingTechProgress!.TotalXp);
             effectiveExperienceLevel = effectiveXpBudget.LevelTitle;
-            effectiveTotalXp = existingSpecialtyProgress.TotalXp;
+            effectiveTotalXp = existingTechProgress.TotalXp;
         }
 
         var messages = RoadmapPrompt.CreateMessages(
@@ -153,49 +157,55 @@ public class RoadmapService : IRoadmapService
         {
             try
             {
-                var specialtyProgress = await _context.UserSpecialtyProgresses
-                    .FirstOrDefaultAsync(s => s.UserId == userId && s.SpecialtyKey == specialtyKey, cancellationToken);
+                var nowUtc = DateTime.UtcNow;
+                var techProgress = await _context.UserTechProgresses
+                    .FirstOrDefaultAsync(t => t.UserId == userId && t.TechKey == techKey, cancellationToken);
 
                 if (initialPlacement != null)
                 {
-                    if (specialtyProgress == null)
+                    if (techProgress == null)
                     {
-                        specialtyProgress = new UserSpecialtyProgress
+                        techProgress = new UserTechProgress
                         {
                             UserId = userId,
+                            Stack = trimmedStack,
+                            Language = trimmedLanguage,
                             Specialty = trimmedSpecialty,
-                            SpecialtyKey = specialtyKey,
+                            TechKey = techKey,
                             TotalXp = initialPlacement.InitialXp,
                             LevelNumber = initialPlacement.LevelNumber,
                             LevelTitle = initialPlacement.LevelTitle,
-                            UpdatedAtUtc = DateTime.UtcNow
+                            UpdatedAtUtc = nowUtc
                         };
-                        _context.UserSpecialtyProgresses.Add(specialtyProgress);
+                        _context.UserTechProgresses.Add(techProgress);
                     }
-                    else if (IsSpecialtyUninitialized(specialtyProgress))
+                    else if (IsTechProgressUninitialized(techProgress))
                     {
-                        specialtyProgress.Specialty = trimmedSpecialty;
-                        specialtyProgress.TotalXp = initialPlacement.InitialXp;
-                        specialtyProgress.LevelNumber = initialPlacement.LevelNumber;
-                        specialtyProgress.LevelTitle = initialPlacement.LevelTitle;
-                        specialtyProgress.UpdatedAtUtc = DateTime.UtcNow;
+                        techProgress.Stack = trimmedStack;
+                        techProgress.Language = trimmedLanguage;
+                        techProgress.Specialty = trimmedSpecialty;
+                        techProgress.TotalXp = initialPlacement.InitialXp;
+                        techProgress.LevelNumber = initialPlacement.LevelNumber;
+                        techProgress.LevelTitle = initialPlacement.LevelTitle;
+                        techProgress.UpdatedAtUtc = nowUtc;
                     }
-
-                    await _context.Entry(user).ReloadAsync(cancellationToken);
-                    if (IsNewUser(user))
+                    else
                     {
-                        user.TotalXp = initialPlacement.InitialXp;
-                        user.LevelNumber = initialPlacement.LevelNumber;
-                        user.LevelTitle = initialPlacement.LevelTitle;
+                        techProgress.UpdatedAtUtc = nowUtc;
                     }
+                }
+                else if (techProgress != null)
+                {
+                    // Atualiza o timestamp para tornar este framework o mais recente no GET /api/v1/auth/me
+                    techProgress.UpdatedAtUtc = nowUtc;
                 }
 
                 profile = new UserTechProfile
                 {
                     IdUser = userId,
                     Specialty = trimmedSpecialty,
-                    Stack = request.Stack.Trim(),
-                    Language = request.Language.Trim(),
+                    Stack = trimmedStack,
+                    Language = trimmedLanguage,
                     RoadmapTopics = aiRoadmap.Topics.Select(t => new RoadmapTopics
                     {
                         Title = t.Title?.Trim() ?? string.Empty,
@@ -211,13 +221,16 @@ public class RoadmapService : IRoadmapService
                     }).ToList()
                 };
 
-                if (initialPlacement != null && specialtyProgress != null)
+                if (techProgress != null)
                 {
-                    profile.SpecialtyProgress = specialtyProgress;
-                }
-                else if (specialtyProgress != null)
-                {
-                    profile.SpecialtyProgressId = specialtyProgress.Id;
+                    if (techProgress.Id > 0)
+                    {
+                        profile.TechProgressId = techProgress.Id;
+                    }
+                    else
+                    {
+                        profile.TechProgress = techProgress;
+                    }
                 }
 
                 _context.UserTechProfiles.Add(profile);
@@ -254,8 +267,8 @@ public class RoadmapService : IRoadmapService
                 Specialty = p.Specialty ?? string.Empty,
                 Stack = p.Stack ?? string.Empty,
                 Language = p.Language ?? string.Empty,
-                ExperienceLevel = p.SpecialtyProgress != null
-                    ? p.SpecialtyProgress.LevelTitle ?? string.Empty
+                ExperienceLevel = p.TechProgress != null
+                    ? p.TechProgress.LevelTitle ?? string.Empty
                     : (p.User != null ? p.User.LevelTitle ?? string.Empty : string.Empty),
                 Topics = p.RoadmapTopics.Select(t => new RoadmapTopicResponseV1Dto
                 {
@@ -303,8 +316,8 @@ public class RoadmapService : IRoadmapService
                 Specialty = p.Specialty ?? string.Empty,
                 Stack = p.Stack ?? string.Empty,
                 Language = p.Language ?? string.Empty,
-                ExperienceLevel = p.SpecialtyProgress != null
-                    ? p.SpecialtyProgress.LevelTitle ?? string.Empty
+                ExperienceLevel = p.TechProgress != null
+                    ? p.TechProgress.LevelTitle ?? string.Empty
                     : (p.User != null ? p.User.LevelTitle ?? string.Empty : string.Empty),
                 Topics = p.RoadmapTopics.Select(t => new RoadmapTopicResponseV1Dto
                 {
@@ -347,7 +360,7 @@ public class RoadmapService : IRoadmapService
 
         var topic = await _context.RoadmapTopics
             .Include(t => t.UserTechProfiles)
-                .ThenInclude(p => p.SpecialtyProgress)
+                .ThenInclude(p => p.TechProgress)
             .FirstOrDefaultAsync(t => t.IdTopic == topicId, cancellationToken);
 
         if (topic == null)
@@ -361,16 +374,19 @@ public class RoadmapService : IRoadmapService
             return ApiResponse<CompleteTopicResponseV1Dto>.Erro("Acesso negado: o tópico não pertence ao usuário autenticado.");
         }
 
-        var user = await _context.AppUsers
-            .FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
+        var userExists = await _context.AppUsers
+            .AsNoTracking()
+            .AnyAsync(u => u.Id == userId, cancellationToken);
 
-        if (user == null)
+        if (!userExists)
         {
             return ApiResponse<CompleteTopicResponseV1Dto>.Erro("Usuário não encontrado.");
         }
 
+        var stackName = topic.UserTechProfiles.Stack?.Trim() ?? string.Empty;
+        var languageName = topic.UserTechProfiles.Language?.Trim() ?? string.Empty;
         var specialtyName = topic.UserTechProfiles.Specialty?.Trim() ?? string.Empty;
-        var specialtyKey = _gamificationService.NormalizeSpecialtyKey(specialtyName);
+        var techKey = _gamificationService.NormalizeTechKey(stackName, languageName);
 
         var alreadyTransacted = await _context.UserXpTransactions
             .AnyAsync(tx => tx.UserId == userId && tx.TopicId == topicId, cancellationToken);
@@ -378,13 +394,13 @@ public class RoadmapService : IRoadmapService
         // Idempotência: se o tópico já foi concluído ou já houve transação de XP, retorna 0 XP ganho
         if (topic.IsCompleted || alreadyTransacted)
         {
-            var currentSpecialtyProgress = topic.UserTechProfiles.SpecialtyProgress
-                ?? await _context.UserSpecialtyProgresses
+            var currentTechProgress = topic.UserTechProfiles.TechProgress
+                ?? await _context.UserTechProgresses
                     .AsNoTracking()
-                    .FirstOrDefaultAsync(s => s.UserId == userId && s.SpecialtyKey == specialtyKey, cancellationToken);
+                    .FirstOrDefaultAsync(t => t.UserId == userId && t.TechKey == techKey, cancellationToken);
 
             return ApiResponse<CompleteTopicResponseV1Dto>.Ok(
-                BuildCompleteTopicDto(topic.IdTopic, specialtyName, xpEarned: 0, currentSpecialtyProgress, user, leveledUp: false, isCompleted: true),
+                BuildCompleteTopicDto(topic.IdTopic, stackName, languageName, specialtyName, xpEarned: 0, currentTechProgress, leveledUp: false, isCompleted: true),
                 "Tópico já concluído anteriormente.");
         }
 
@@ -395,63 +411,56 @@ public class RoadmapService : IRoadmapService
             topic.PercentProgress = 100;
 
             var xpEarned = Math.Max(0, topic.PointsXpTotal);
+            var nowUtc = DateTime.UtcNow;
 
-            var specialtyProgress = topic.UserTechProfiles.SpecialtyProgress;
-            if (specialtyProgress == null)
+            var techProgress = topic.UserTechProfiles.TechProgress;
+            if (techProgress == null)
             {
-                specialtyProgress = await _context.UserSpecialtyProgresses
-                    .FirstOrDefaultAsync(s => s.UserId == userId && s.SpecialtyKey == specialtyKey, cancellationToken);
+                techProgress = await _context.UserTechProgresses
+                    .FirstOrDefaultAsync(t => t.UserId == userId && t.TechKey == techKey, cancellationToken);
 
-                if (specialtyProgress == null)
+                if (techProgress == null)
                 {
                     var initialLevel = _gamificationService.CalculateLevel(0);
-                    specialtyProgress = new UserSpecialtyProgress
+                    techProgress = new UserTechProgress
                     {
                         UserId = userId,
+                        Stack = stackName,
+                        Language = languageName,
                         Specialty = specialtyName,
-                        SpecialtyKey = specialtyKey,
+                        TechKey = techKey,
                         TotalXp = 0,
                         LevelNumber = initialLevel.LevelNumber,
                         LevelTitle = initialLevel.LevelTitle,
-                        UpdatedAtUtc = DateTime.UtcNow
+                        UpdatedAtUtc = nowUtc
                     };
-                    _context.UserSpecialtyProgresses.Add(specialtyProgress);
+                    _context.UserTechProgresses.Add(techProgress);
                 }
 
-                topic.UserTechProfiles.SpecialtyProgress = specialtyProgress;
+                topic.UserTechProfiles.TechProgress = techProgress;
             }
 
-            var previousSpecialtyLevelNumber = specialtyProgress.LevelNumber;
-            specialtyProgress.TotalXp += xpEarned;
+            var previousTechLevelNumber = techProgress.LevelNumber;
+            techProgress.TotalXp += xpEarned;
 
-            var newSpecialtyLevel = _gamificationService.CalculateLevel(specialtyProgress.TotalXp);
-            var leveledUp = newSpecialtyLevel.LevelNumber > previousSpecialtyLevelNumber;
+            var newTechLevel = _gamificationService.CalculateLevel(techProgress.TotalXp);
+            var leveledUp = newTechLevel.LevelNumber > previousTechLevelNumber;
 
-            specialtyProgress.LevelNumber = newSpecialtyLevel.LevelNumber;
-            specialtyProgress.LevelTitle = newSpecialtyLevel.LevelTitle;
-            specialtyProgress.UpdatedAtUtc = DateTime.UtcNow;
-
-            user.TotalXp += xpEarned;
-            var newGlobalLevel = _gamificationService.CalculateLevel(user.TotalXp);
-
-            if (user.LevelNumber != newGlobalLevel.LevelNumber ||
-                !string.Equals(user.LevelTitle, newGlobalLevel.LevelTitle, StringComparison.Ordinal))
-            {
-                user.LevelNumber = newGlobalLevel.LevelNumber;
-                user.LevelTitle = newGlobalLevel.LevelTitle;
-            }
+            techProgress.LevelNumber = newTechLevel.LevelNumber;
+            techProgress.LevelTitle = newTechLevel.LevelTitle;
+            techProgress.UpdatedAtUtc = nowUtc;
 
             var xpTransaction = new UserXpTransaction
             {
                 UserId = userId,
                 TopicId = topicId,
                 XpAmount = xpEarned,
-                CreatedAtUtc = DateTime.UtcNow,
-                SpecialtyProgress = specialtyProgress
+                CreatedAtUtc = nowUtc,
+                TechProgress = techProgress
             };
-            if (specialtyProgress.Id > 0)
+            if (techProgress.Id > 0)
             {
-                xpTransaction.SpecialtyProgressId = specialtyProgress.Id;
+                xpTransaction.TechProgressId = techProgress.Id;
             }
 
             _context.UserXpTransactions.Add(xpTransaction);
@@ -462,7 +471,7 @@ public class RoadmapService : IRoadmapService
             await EnqueueNextTopicPrefetchAsync(topic.RoadmapId, topic.IdTopic, userId, cancellationToken);
 
             return ApiResponse<CompleteTopicResponseV1Dto>.Ok(
-                BuildCompleteTopicDto(topic.IdTopic, specialtyName, xpEarned, specialtyProgress, user, leveledUp, isCompleted: true),
+                BuildCompleteTopicDto(topic.IdTopic, stackName, languageName, specialtyName, xpEarned, techProgress, leveledUp, isCompleted: true),
                 "Tópico concluído com sucesso.");
         }
         catch (DbUpdateException ex)
@@ -475,16 +484,12 @@ public class RoadmapService : IRoadmapService
 
             if (duplicateTx)
             {
-                var latestUser = await _context.AppUsers
+                var latestTechProgress = await _context.UserTechProgresses
                     .AsNoTracking()
-                    .FirstOrDefaultAsync(u => u.Id == userId, cancellationToken) ?? user;
-
-                var latestSpecialtyProgress = await _context.UserSpecialtyProgresses
-                    .AsNoTracking()
-                    .FirstOrDefaultAsync(s => s.UserId == userId && s.SpecialtyKey == specialtyKey, cancellationToken);
+                    .FirstOrDefaultAsync(t => t.UserId == userId && t.TechKey == techKey, cancellationToken);
 
                 return ApiResponse<CompleteTopicResponseV1Dto>.Ok(
-                    BuildCompleteTopicDto(topic.IdTopic, specialtyName, xpEarned: 0, latestSpecialtyProgress, latestUser, leveledUp: false, isCompleted: true),
+                    BuildCompleteTopicDto(topic.IdTopic, stackName, languageName, specialtyName, xpEarned: 0, latestTechProgress, leveledUp: false, isCompleted: true),
                     "Tópico já concluído anteriormente.");
             }
 
@@ -562,12 +567,7 @@ public class RoadmapService : IRoadmapService
         }
     }
 
-    private static bool IsNewUser(Users user) =>
-        user.LevelNumber <= 0
-        || string.IsNullOrWhiteSpace(user.LevelTitle)
-        || string.Equals(user.LevelTitle.Trim(), GamificationService.NotInformedLevelTitle, StringComparison.OrdinalIgnoreCase);
-
-    private static bool IsSpecialtyUninitialized(UserSpecialtyProgress? progress) =>
+    private static bool IsTechProgressUninitialized(UserTechProgress? progress) =>
         progress == null
         || progress.LevelNumber <= 0
         || string.IsNullOrWhiteSpace(progress.LevelTitle)
@@ -575,22 +575,24 @@ public class RoadmapService : IRoadmapService
 
     private static CompleteTopicResponseV1Dto BuildCompleteTopicDto(
         int topicId,
+        string stack,
+        string language,
         string specialty,
         int xpEarned,
-        UserSpecialtyProgress? specialtyProgress,
-        Users user,
+        UserTechProgress? techProgress,
         bool leveledUp,
         bool isCompleted)
     {
         return new CompleteTopicResponseV1Dto
         {
             TopicId = topicId,
-            Specialty = specialtyProgress?.Specialty ?? specialty,
+            Stack = techProgress?.Stack ?? stack,
+            Language = techProgress?.Language ?? language,
+            Specialty = techProgress?.Specialty ?? specialty,
             XpEarned = xpEarned,
-            TotalXp = specialtyProgress?.TotalXp ?? user.TotalXp,
-            GlobalTotalXp = user.TotalXp,
-            LevelNumber = specialtyProgress?.LevelNumber ?? user.LevelNumber,
-            LevelTitle = specialtyProgress?.LevelTitle ?? user.LevelTitle,
+            TotalXp = techProgress?.TotalXp ?? 0,
+            LevelNumber = techProgress?.LevelNumber ?? 0,
+            LevelTitle = techProgress?.LevelTitle ?? GamificationService.NotInformedLevelTitle,
             LeveledUp = leveledUp,
             IsCompleted = isCompleted
         };

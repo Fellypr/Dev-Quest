@@ -67,7 +67,12 @@ Cria uma nova conta de usuário, criptografa a senha com BCrypt, gera o par de t
       "dados": {
         "userName": "joaosilva",
         "email": "joao@exemplo.com",
-        "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+        "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+        "activeStack": null,
+        "activeLanguage": null,
+        "totalXp": 0,
+        "levelNumber": 0,
+        "levelTitle": "Não Informado"
       }
     }
     ```
@@ -100,7 +105,7 @@ Autentica o desenvolvedor via e-mail ou username junto com a senha cadastrada.
   Set-Cookie: refreshToken=dGhpcy1pcy1hLXNlY3VyZS1yZWZyZXNoLXRva2Vu...; Path=/api/v1/auth; HttpOnly; SameSite=Lax
   ```
 * **Respostas:**
-  * `200 OK` — Autenticação bem-sucedida:
+  * `200 OK` — Autenticação bem-sucedida (`activeStack`, `activeLanguage`, `totalXp`, `levelNumber` e `levelTitle` refletem exclusivamente o framework/linguagem criado ou com atividade concluída mais recentemente, sem acumulação global):
     ```json
     {
       "sucesso": true,
@@ -108,7 +113,12 @@ Autentica o desenvolvedor via e-mail ou username junto com a senha cadastrada.
       "dados": {
         "userName": "joaosilva",
         "email": "joao@exemplo.com",
-        "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+        "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+        "activeStack": ".NET",
+        "activeLanguage": "C#",
+        "totalXp": 2150,
+        "levelNumber": 4,
+        "levelTitle": "Júnior III"
       }
     }
     ```
@@ -131,7 +141,7 @@ Renova o Access Token sem intervenção do usuário. Aplica **Rotação de Refre
 * **Auditoria de IP:** O endpoint extrai automaticamente o IP do cliente (priorizando o cabeçalho `X-Forwarded-For` e recorrendo a `RemoteIpAddress`) para registrar quem solicitou a renovação e quem revogou o token anterior.
 * **Corpo da Requisição:** Vazio (`{}` ou sem corpo).
 * **Respostas:**
-  * `200 OK` — Sessão renovada com sucesso:
+  * `200 OK` — Sessão renovada com sucesso (retorna também o progresso do framework ativo mais recente):
     ```json
     {
       "sucesso": true,
@@ -139,7 +149,12 @@ Renova o Access Token sem intervenção do usuário. Aplica **Rotação de Refre
       "dados": {
         "userName": "joaosilva",
         "email": "joao@exemplo.com",
-        "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+        "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+        "activeStack": ".NET",
+        "activeLanguage": "C#",
+        "totalXp": 2150,
+        "levelNumber": 4,
+        "levelTitle": "Júnior III"
       }
     }
     ```
@@ -181,8 +196,8 @@ Revoga o Refresh Token ativo no banco de dados e instrui o navegador a remover o
 
 ---
 
-### 2.5. Perfil e Progresso do Usuário Autenticado
-Retorna os dados do desenvolvedor autenticado, seu XP/nível global e a lista de progressos independentes por especialidade (`specialties`), ordenada por `totalXp` decrescente.
+### 2.5. Perfil e Progresso Ativo do Usuário Autenticado
+Retorna os dados do desenvolvedor autenticado junto com o XP e o rank **exclusivos do framework/linguagem criado ou com atividade concluída mais recentemente** (`UserTechProgresses` ordenado por `UpdatedAtUtc DESC, Id DESC`), sem somar ou acumular XP global entre tecnologias distintas.
 
 * **Método / Rota:** `GET /api/v1/auth/me`
 * **Autenticação:** **Obrigatória** (`[Authorize]` — cabeçalho `Authorization: Bearer <access_token>`). O `userId` é extraído exclusivamente das claims JWT via `User.TryGetAuthenticatedUserId(...)`.
@@ -195,30 +210,16 @@ Retorna os dados do desenvolvedor autenticado, seu XP/nível global e a lista de
       "dados": {
         "userName": "joaosilva",
         "email": "joao@exemplo.com",
-        "totalXp": 2650,
+        "activeStack": ".NET",
+        "activeLanguage": "C#",
+        "totalXp": 2150,
         "levelNumber": 4,
         "levelTitle": "Júnior III",
-        "nextLevelMinXp": 3000,
-        "specialties": [
-          {
-            "specialty": "Backend",
-            "totalXp": 2350,
-            "levelNumber": 4,
-            "levelTitle": "Júnior III",
-            "nextLevelMinXp": 3000
-          },
-          {
-            "specialty": "Frontend",
-            "totalXp": 300,
-            "levelNumber": 1,
-            "levelTitle": "Estagiário III",
-            "nextLevelMinXp": 500
-          }
-        ]
+        "nextLevelMinXp": 3000
       }
     }
     ```
-    *(Nota: quando o usuário ainda não inicializou nenhum nível, `levelNumber` é `0`, `levelTitle` é `"Não Informado"` e `nextLevelMinXp` é `null`.)*
+    *(Nota: quando o usuário ainda não criou nenhum roadmap ou não possui framework inicializado, `activeStack` e `activeLanguage` são `null`, `totalXp` é `0`, `levelNumber` é `0`, `levelTitle` é `"Não Informado"` e `nextLevelMinXp` é `null`.)*
   * `401 Unauthorized` — Token JWT ausente/inválido ou claim de usuário ausente.
   * `404 Not Found` — Usuário não encontrado no banco.
 
@@ -282,11 +283,11 @@ Os endpoints de criação, busca e listagem de roadmaps identificam o usuário a
 ---
 
 ### 4.2. Criar Novo Roadmap Personalizado
-Invoca o mentor de IA com base nas escolhas técnicas do desenvolvedor, valida a árvore pedagógica, normaliza o orçamento de XP por nível e persiste o roadmap completo em transação atômica, vinculando-o ao progresso da especialidade (`UserSpecialtyProgress`).
+Invoca o mentor de IA com base nas escolhas técnicas do desenvolvedor, valida a árvore pedagógica, normaliza o orçamento de XP por nível e persiste o roadmap completo em transação atômica, vinculando-o ao progresso exclusivo daquele framework/linguagem (`UserTechProgress`) e atualizando seu `UpdatedAtUtc`.
 
-> **Regra de Onboarding de Nível Inicial por Especialidade (`(userId, specialtyKey)`):**
-> * **Primeiro roadmap na especialidade** (ou especialidade ainda não inicializada): `experienceLevel` é obrigatório e deve ser um dos **4 níveis de entrada (Tier III)**: `"Estagiário III"`, `"Júnior III"`, `"Pleno III"` ou `"Sênior III"` (também são aceitos aliases sem acento/número como `Estagiario`, `Junior`, `Pleno`, `Senior`). Um registro em `UserSpecialtyProgresses` é criado com o XP inicial daquele tier.
-> * **Roadmaps subsequentes na mesma especialidade:** o nível efetivo (`experienceLevel`) e o orçamento de XP são calculados automaticamente a partir do `TotalXp` acumulado em `UserSpecialtyProgress`, ignorando o campo `experienceLevel` informado no payload.
+> **Regra de Onboarding de Nível Inicial por Linguagem/Framework (`(userId, techKey)`):**
+> * **Primeiro roadmap do framework/linguagem** (ou tecnologia ainda não inicializada): `experienceLevel` é obrigatório e deve ser um dos **4 níveis de entrada (Tier III)**: `"Estagiário III"`, `"Júnior III"`, `"Pleno III"` ou `"Sênior III"` (também são aceitos aliases sem acento/número como `Estagiario`, `Junior`, `Pleno`, `Senior`). Um registro em `UserTechProgresses` é criado com o XP inicial daquele tier.
+> * **Roadmaps subsequentes no mesmo framework/linguagem:** o nível efetivo (`experienceLevel`) e o orçamento de XP são calculados automaticamente a partir do `TotalXp` acumulado em `UserTechProgress`, ignorando o campo `experienceLevel` informado no payload, e o campo `UpdatedAtUtc` é atualizado (tornando esta tecnologia o framework ativo em `GET /api/v1/auth/me`).
 
 * **Método / Rota:** `POST /api/v1/roadmaps`
 * **Query Params Opcionais:** `?userId={id}`
@@ -356,7 +357,7 @@ Invoca o mentor de IA com base nas escolhas técnicas do desenvolvedor, valida a
 ---
 
 ### 4.3. Buscar Roadmap por ID
-Retorna a árvore completa de tópicos e lições de um roadmap específico pertencente ao usuário. O campo `experienceLevel` prioriza o `LevelTitle` atual da especialidade (`UserSpecialtyProgress`), com fallback para o nível global do usuário.
+Retorna a árvore completa de tópicos e lições de um roadmap específico pertencente ao usuário. O campo `experienceLevel` prioriza o `LevelTitle` atual do framework (`UserTechProgress`), com fallback para o nível do usuário.
 
 > **Otimização SQL:** A consulta utiliza projeção explícita (`AsNoTracking().Select(...)`) para retornar apenas o indicador booleano `hasGeneratedContent` em cada lição, evitando trafegar o texto Markdown completo (`GeneratedContent`) na listagem da trilha.
 
@@ -432,8 +433,8 @@ Endpoint alternativo para recuperação de trilhas via rota explícita.
 
 ---
 
-### 4.6. Concluir Tópico e Creditar XP por Especialidade
-Marca o tópico como concluído (`IsCompleted = true`, `PercentProgress = 100`), credita o XP na especialidade do roadmap (`UserSpecialtyProgress`), atualiza o XP global em `Users`, grava a transação idempotente em `UserXpTransactions` e enfileira em background as próximas aulas do próximo tópico (*Sliding Window Prefetch*).
+### 4.6. Concluir Tópico e Creditar XP no Framework/Linguagem
+Marca o tópico como concluído (`IsCompleted = true`, `PercentProgress = 100`), credita o XP exclusivamente no progresso do framework/linguagem do roadmap (`UserTechProgress`) atualizando `UpdatedAtUtc`, grava a transação idempotente em `UserXpTransactions` e enfileira em background as próximas aulas do próximo tópico (*Sliding Window Prefetch*). Não acumula XP global entre tecnologias distintas.
 
 * **Método / Rota:** `POST /api/v1/roadmaps/topics/{id}/complete`
 * **Autenticação:** **Obrigatória** (`[Authorize]` — cabeçalho `Authorization: Bearer <access_token>`). O `userId` é extraído exclusivamente das claims JWT (`User.TryGetAuthenticatedUserId(...)`) com validação de propriedade BOLA/IDOR.
@@ -442,17 +443,18 @@ Marca o tópico como concluído (`IsCompleted = true`, `PercentProgress = 100`),
 * **Corpo da Requisição:** Vazio.
 * **Idempotência:** Se o tópico já tiver sido concluído ou já existir transação `(UserId, TopicId)` em `UserXpTransactions`, retorna `200 OK` com `xpEarned: 0`, `leveledUp: false` e mensagem `"Tópico já concluído anteriormente."`.
 * **Respostas (`CompleteTopicResponseV1Dto`):**
-  * `200 OK` — Tópico concluído e XP creditado (os campos `totalXp`, `levelNumber`, `levelTitle` e `leveledUp` refletem o progresso da especialidade `specialty`, enquanto `globalTotalXp` reflete o XP global consolidado do usuário):
+  * `200 OK` — Tópico concluído e XP creditado exclusivamente no framework/linguagem (`totalXp`, `levelNumber`, `levelTitle` e `leveledUp` refletem apenas a tecnologia `stack` / `language`):
     ```json
     {
       "sucesso": true,
       "mensagem": "Tópico concluído com sucesso.",
       "dados": {
         "topicId": 1,
+        "stack": ".NET",
+        "language": "C#",
         "specialty": "Backend",
         "xpEarned": 150,
         "totalXp": 2150,
-        "globalTotalXp": 2450,
         "levelNumber": 4,
         "levelTitle": "Júnior III",
         "leveledUp": false,
